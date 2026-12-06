@@ -1,0 +1,27 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:dt="/data-tables">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:userExperimentalFlag var="newBuildPage" flagClassName="jenkins.model.experimentalflags.NewBuildPageUserExperimentalFlag" />
+  <j:choose>
+    <j:when test="${newBuildPage}">
+      <l:run-subpage>
+        <l:app-bar title="${it.displayName}" />
+        <l:card title="${%Files}">
+          <dt:table model="${it.getTableModel('metrics-files')}"/>
+        </l:card>
+      </l:run-subpage>
+    </j:when>
+    <j:otherwise>
+      <l:layout title="${it.displayName}">
+        <st:include it="${it.object}" page="sidepanel.jelly"/>
+        <l:main-panel>
+          <h1>${it.displayName}</h1>
+          <dt:table model="${it.getTableModel('metrics-files')}"/>
+        </l:main-panel>
+      </l:layout>
+    </j:otherwise>
+  </j:choose>
+
+</j:jelly>

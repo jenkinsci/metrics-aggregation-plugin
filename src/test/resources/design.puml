@@ -7,5 +7,10 @@ skinparam component {
 }
 
 [Model] <<..metrics.model>>
+[Providers] <<..metrics.providers>>
+[View] <<..metrics.view>>
+
+[Providers] --> [Model]
+[View] --> [Model]
 
 @enduml
