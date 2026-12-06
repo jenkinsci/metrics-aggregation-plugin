@@ -1,4 +1,4 @@
 <?jelly escape-by-default='true'?>
 <div>
-    Collects and visualizes metrics from different sources.
+    Collects the metrics of different sources (coverage, static analysis, source control) and visualizes them.
 </div>
