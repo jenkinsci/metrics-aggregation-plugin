@@ -70,4 +70,22 @@ class PathNormalizerTest {
     void shouldReturnNormalizedPathForEmptyBase(final String base) {
         assertThat(new PathNormalizer().relativize("./src/A.java", base)).isEqualTo("src/A.java");
     }
+
+    /**
+     * Verifies that the file name is the last segment of the path.
+     *
+     * @param path the path of the file
+     * @param expected the expected file name
+     */
+    @ParameterizedTest(name = "[{index}] ''{0}'' -> ''{1}''")
+    @CsvSource({
+        "src/main/java/A.java, A.java",
+        "src\\main\\java\\A.java, A.java",
+        "/workspace/A.java, A.java",
+        "C:\\workspace\\A.java, A.java",
+        "A.java, A.java"
+    })
+    void shouldExtractFileName(final String path, final String expected) {
+        assertThat(new PathNormalizer().getFileName(path)).isEqualTo(expected);
+    }
 }

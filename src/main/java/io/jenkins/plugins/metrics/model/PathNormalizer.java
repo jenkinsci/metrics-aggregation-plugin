@@ -55,6 +55,20 @@ public class PathNormalizer {
         return normalizedPath;
     }
 
+    /**
+     * Returns the file name of the specified path, i.e., the last segment of the normalized path.
+     *
+     * @param path the path of the file
+     * @return the file name
+     */
+    public String getFileName(final String path) {
+        var normalized = normalize(path);
+        if (normalized.contains(SLASH)) {
+            return StringUtils.substringAfterLast(normalized, SLASH);
+        }
+        return normalized;
+    }
+
     private boolean isWindowsPath(final String path) {
         return path.matches(DRIVE_LETTER_PREFIX);
     }
