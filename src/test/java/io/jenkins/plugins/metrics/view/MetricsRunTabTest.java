@@ -23,7 +23,7 @@ class MetricsRunTabTest {
     void shouldUseMetricsAsUrl() {
         var tab = new MetricsRunTab(mock(Run.class), createAggregator(new ModuleNode("empty")));
 
-        assertThat(tab.getUrlName()).isEqualTo("metrics");
+        assertThat(tab.getUrlName()).isEqualTo("metrics-aggregation");
         assertThat(tab.getDisplayName()).isEqualTo(Messages.RunTab_displayName());
     }
 

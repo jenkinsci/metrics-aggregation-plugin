@@ -28,7 +28,8 @@ import tools.jackson.databind.ObjectMapper;
  * @author Ullrich Hafner
  */
 public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
-    static final String URL = "metrics";
+    // TODO: use "metrics" when the coverage plugin does not use this URL for its metrics anymore
+    static final String URL = "metrics-aggregation";
     static final String FILES_TABLE_ID = "metrics-files";
 
     private static final Logger LOGGER = Logger.getLogger(MetricsRunTab.class.getName());
