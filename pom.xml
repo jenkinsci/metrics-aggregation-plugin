@@ -54,8 +54,7 @@
     <coverage-model-api.version>${coverage-model.version}-13.v16ea_05ef2429</coverage-model-api.version>
 
     <!-- Plugin Dependencies Versions -->
-    <!-- TODO: use a release that depends on coverage-model-api (jenkinsci/coverage-plugin#923) -->
-    <coverage.version>4.999999-SNAPSHOT</coverage.version>
+    <coverage.version>4.3658.v99c44c55d30c</coverage.version>
   </properties>
 
   <dependencyManagement>
