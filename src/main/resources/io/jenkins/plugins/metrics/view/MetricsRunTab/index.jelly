@@ -10,7 +10,7 @@
     <j:when test="${newBuildPage}">
       <l:run-subpage>
         <l:app-bar title="${it.displayName}">
-          <st:include page="columns-select.jelly"/>
+          <st:include page="columns-dialog.jelly"/>
         </l:app-bar>
         <l:card title="${%Files}">
           <dt:table model="${model}"/>
@@ -24,7 +24,7 @@
         <l:main-panel>
           <h1>${it.displayName}</h1>
           <div class="jenkins-!-margin-bottom-2">
-            <st:include page="columns-select.jelly"/>
+            <st:include page="columns-dialog.jelly"/>
           </div>
           <dt:table model="${model}"/>
           <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>

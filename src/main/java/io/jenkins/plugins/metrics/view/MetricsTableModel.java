@@ -2,6 +2,7 @@ package io.jenkins.plugins.metrics.view;
 
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
+import edu.hm.hafner.coverage.Metric.MetricValueType;
 import edu.hm.hafner.coverage.Node;
 import io.jenkins.plugins.datatables.DetailedCell;
 import io.jenkins.plugins.datatables.TableColumn;
@@ -18,15 +19,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
-import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 
 /**
  * Table model that shows the aggregated metrics of all files: one row for each file and one column for each metric.
- * The user can select the visible columns: either by selecting a group of columns (the default metrics, the metrics
- * of a provider, or all metrics) or by toggling individual columns. The selection is stored in the browser and shared
- * by all builds.
+ * The user can select the visible columns in a dialog that shows the columns in groups (see
+ * {@link #getColumnGroups()}). The selection is stored in the browser and shared by all builds.
  *
  * @author Ullrich Hafner
  */
@@ -35,14 +35,6 @@ public class MetricsTableModel extends TableModel {
     static final String FOLDER = "folder";
     static final String NO_VALUE = "-";
 
-    /** CSS class of the columns that are always visible. */
-    static final String ALWAYS_VISIBLE = "always-visible";
-    /** CSS class of the columns that are visible in all groups of columns, but can be hidden by the user. */
-    static final String COMMON_COLUMN = "metrics-common";
-    /** CSS class of the columns that are visible by default. */
-    static final String DEFAULT_COLUMN = "metrics-default";
-    /** Prefix of the CSS class that marks the columns of a provider, followed by the ID of the provider. */
-    static final String PROVIDER_PREFIX = "metrics-provider-";
     /** The key to store the state of the table in the browser. */
     static final String STATE_KEY = "metrics-aggregation-files";
 
@@ -59,6 +51,8 @@ public class MetricsTableModel extends TableModel {
             Metric.COMMITS,
             Metric.CODE_CHURN);
 
+    private static final Set<MetricValueType> SOFTWARE_METRICS =
+            EnumSet.of(MetricValueType.METRIC, MetricValueType.METHOD_METRIC, MetricValueType.CLASS_METRIC);
     private static final String SLASH = "/";
     private static final double NO_VALUE_SORT = -1.0;
 
@@ -102,8 +96,7 @@ public class MetricsTableModel extends TableModel {
     }
 
     /**
-     * Returns the providers that report at least one of the metrics of this table. Each of these providers defines a
-     * group of columns that can be selected by the user.
+     * Returns the providers that report at least one of the metrics of this table.
      *
      * @return the providers of the metrics in this table
      */
@@ -114,11 +107,80 @@ public class MetricsTableModel extends TableModel {
                 .toList();
     }
 
+    /**
+     * Returns the groups of columns that can be shown or hidden by the user. The file name is always visible, so it is
+     * not part of these groups. Coverage metrics and software metrics are grouped by their type, the metrics of files
+     * (e.g., warnings or commit statistics) are grouped by their provider.
+     *
+     * @return the groups of columns, empty groups are skipped
+     */
+    public List<ColumnGroup> getColumnGroups() {
+        var metrics = getMetrics();
+
+        List<ColumnGroup> groups = new ArrayList<>();
+        addGroup(
+                groups,
+                "file",
+                Messages.Group_File(),
+                List.of(new ColumnOption(FOLDER, Messages.Column_Folder(), true)));
+        addGroup(
+                groups,
+                "coverage",
+                Messages.Group_Coverage(),
+                createOptions(metrics, metric -> metric.getType() == MetricValueType.COVERAGE));
+        addGroup(
+                groups,
+                "software-metrics",
+                Messages.Group_SoftwareMetrics(),
+                createOptions(metrics, metric -> SOFTWARE_METRICS.contains(metric.getType())));
+        for (MetricsProvider provider : providers) {
+            addGroup(
+                    groups,
+                    "provider-" + provider.getId(),
+                    provider.getDisplayName(),
+                    createOptions(
+                            metrics,
+                            metric -> isFileMetric(metric)
+                                    && provider.getProvidedMetrics().contains(metric)));
+        }
+        addGroup(
+                groups,
+                "other",
+                Messages.Group_Other(),
+                createOptions(metrics, metric -> isFileMetric(metric) && hasNoProvider(metric)));
+        return groups;
+    }
+
+    private void addGroup(
+            final List<ColumnGroup> groups,
+            final String groupId,
+            final String displayName,
+            final List<ColumnOption> options) {
+        if (!options.isEmpty()) {
+            groups.add(new ColumnGroup(groupId, displayName, options));
+        }
+    }
+
+    private List<ColumnOption> createOptions(final NavigableSet<Metric> metrics, final Predicate<Metric> filter) {
+        return metrics.stream()
+                .filter(filter)
+                .map(metric ->
+                        new ColumnOption(metric.name(), metric.getDisplayName(), DEFAULT_METRICS.contains(metric)))
+                .toList();
+    }
+
+    private boolean isFileMetric(final Metric metric) {
+        return metric.getType() == MetricValueType.FILE_METRIC;
+    }
+
+    private boolean hasNoProvider(final Metric metric) {
+        return providers.stream()
+                .noneMatch(provider -> provider.getProvidedMetrics().contains(metric));
+    }
+
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new TableConfiguration()
-                .columnVisibility(":not(." + ALWAYS_VISIBLE + ")")
-                .stateSave(STATE_KEY);
+        return new TableConfiguration().stateSave(STATE_KEY);
     }
 
     @Override
@@ -128,40 +190,24 @@ public class MetricsTableModel extends TableModel {
                 .withHeaderLabel(Messages.Column_File())
                 .withDataPropertyKey(FILE_NAME)
                 .withName(FILE_NAME)
-                .withClassName(ALWAYS_VISIBLE)
                 .build());
         columns.add(new ColumnBuilder()
                 .withHeaderLabel(Messages.Column_Folder())
                 .withDataPropertyKey(FOLDER)
                 .withName(FOLDER)
-                .withClassName(COMMON_COLUMN)
                 .build());
         for (Metric metric : getMetrics()) {
-            columns.add(createMetricColumn(metric));
+            columns.add(new ColumnBuilder()
+                    .withHeaderLabel(metric.getDisplayName())
+                    .withDataPropertyKey(metric.name())
+                    .withName(metric.name())
+                    .withDetailedCell()
+                    .withType(ColumnType.NUMBER)
+                    .withHeaderClass(ColumnCss.NUMBER)
+                    .withVisible(DEFAULT_METRICS.contains(metric))
+                    .build());
         }
         return columns;
-    }
-
-    private TableColumn createMetricColumn(final Metric metric) {
-        var builder = new ColumnBuilder()
-                .withHeaderLabel(metric.getDisplayName())
-                .withDataPropertyKey(metric.name())
-                .withName(metric.name())
-                .withDetailedCell()
-                .withType(ColumnType.NUMBER)
-                .withHeaderClass(ColumnCss.NUMBER)
-                .withVisible(DEFAULT_METRICS.contains(metric));
-        findProvider(metric).ifPresent(provider -> builder.withClassName(PROVIDER_PREFIX + provider.getId()));
-        if (DEFAULT_METRICS.contains(metric)) {
-            builder.withClassName(DEFAULT_COLUMN);
-        }
-        return builder.build();
-    }
-
-    private Optional<MetricsProvider> findProvider(final Metric metric) {
-        return providers.stream()
-                .filter(provider -> provider.getProvidedMetrics().contains(metric))
-                .findFirst();
     }
 
     @Override

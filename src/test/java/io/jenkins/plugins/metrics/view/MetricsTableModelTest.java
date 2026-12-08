@@ -27,7 +27,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 class MetricsTableModelTest {
     private static final String ID = "metrics-files";
-    private static final String CLASS_NAME = "className";
     private static final String VISIBLE = "visible";
     private static final String NAME = "name";
 
@@ -49,46 +48,59 @@ class MetricsTableModelTest {
     }
 
     @Test
-    void shouldMarkFileAndFolderColumns() {
+    void shouldNameColumnsAndHideMetricsThatAreNotVisibleByDefault() {
         var columns = createModel().getColumns();
 
-        var file = getDefinition(columns.get(0));
-        assertThat(file.get(NAME).asString()).isEqualTo(MetricsTableModel.FILE_NAME);
-        assertThat(file.get(CLASS_NAME).asString()).isEqualTo(MetricsTableModel.ALWAYS_VISIBLE);
-        assertThat(file.has(VISIBLE)).isFalse();
-
-        var folder = getDefinition(columns.get(1));
-        assertThat(folder.get(NAME).asString()).isEqualTo(MetricsTableModel.FOLDER);
-        assertThat(folder.get(CLASS_NAME).asString()).isEqualTo(MetricsTableModel.COMMON_COLUMN);
-        assertThat(folder.has(VISIBLE)).isFalse();
+        assertThat(columns)
+                .extracting(column -> getDefinition(column).get(NAME).asString())
+                .containsExactly(
+                        MetricsTableModel.FILE_NAME, MetricsTableModel.FOLDER, "LINE", "LOC", "NCSS", "WARNINGS");
+        assertThat(columns)
+                .extracting(column -> getDefinition(column).has(VISIBLE))
+                .containsExactly(false, false, false, false, true, false);
+        assertThat(getDefinition(columns.get(4)).get(VISIBLE).asBoolean()).isFalse();
     }
 
     @Test
-    void shouldShowDefaultMetricsAndHideOtherMetrics() {
-        var columns = createModel().getColumns();
+    void shouldGroupColumnsByTypeAndProvider() {
+        var groups = createModel().getColumnGroups();
 
-        var line = getDefinition(columns.get(2));
-        assertThat(line.get(NAME).asString()).isEqualTo("LINE");
-        assertThat(line.get(CLASS_NAME).asString()).isEqualTo("metrics-provider-coverage metrics-default text-end");
-        assertThat(line.has(VISIBLE)).isFalse();
+        assertThat(groups)
+                .extracting(ColumnGroup::getId)
+                .containsExactly("file", "coverage", "software-metrics", "provider-warnings");
+        assertThat(groups)
+                .extracting(ColumnGroup::getDisplayName)
+                .containsExactly(
+                        Messages.Group_File(), Messages.Group_Coverage(), Messages.Group_SoftwareMetrics(), "Warnings");
 
-        var ncss = getDefinition(columns.get(4));
-        assertThat(ncss.get(NAME).asString()).isEqualTo("NCSS");
-        assertThat(ncss.get(CLASS_NAME).asString()).isEqualTo("metrics-provider-coverage text-end");
-        assertThat(ncss.get(VISIBLE).asBoolean()).isFalse();
-
-        var warnings = getDefinition(columns.get(5));
-        assertThat(warnings.get(CLASS_NAME).asString()).isEqualTo("metrics-provider-warnings metrics-default text-end");
-        assertThat(warnings.has(VISIBLE)).isFalse();
+        assertThat(groups.get(0).getColumns()).singleElement().satisfies(column -> {
+            assertThat(column.getName()).isEqualTo(MetricsTableModel.FOLDER);
+            assertThat(column.getLabel()).isEqualTo(Messages.Column_Folder());
+            assertThat(column.isVisibleByDefault()).isTrue();
+        });
+        assertThat(groups.get(1).getColumns()).extracting(ColumnOption::getName).containsExactly("LINE");
+        assertThat(groups.get(2).getColumns()).extracting(ColumnOption::getName).containsExactly("LOC", "NCSS");
+        assertThat(groups.get(2).getColumns())
+                .extracting(ColumnOption::isVisibleByDefault)
+                .containsExactly(true, false);
+        assertThat(groups.get(2).getColumns())
+                .extracting(ColumnOption::getLabel)
+                .containsExactly(Metric.LOC.getDisplayName(), Metric.NCSS.getDisplayName());
+        assertThat(groups.get(3).getColumns()).extracting(ColumnOption::getName).containsExactly("WARNINGS");
     }
 
     @Test
-    void shouldMarkMetricsWithoutProvider() {
+    void shouldGroupFileMetricsWithoutProviderInOtherGroup() {
         var model = new MetricsTableModel(ID, createTree(), List.of(), Locale.ENGLISH);
 
         assertThat(model.getProviders()).isEmpty();
-        assertThat(getDefinition(model.getColumns().get(2)).get(CLASS_NAME).asString())
-                .isEqualTo("metrics-default text-end");
+        assertThat(model.getColumnGroups())
+                .extracting(ColumnGroup::getId)
+                .containsExactly("file", "coverage", "software-metrics", "other");
+        assertThat(model.getColumnGroups()).last().satisfies(group -> {
+            assertThat(group.getDisplayName()).isEqualTo(Messages.Group_Other());
+            assertThat(group.getColumns()).extracting(ColumnOption::getName).containsExactly("WARNINGS");
+        });
     }
 
     @Test
@@ -100,17 +112,16 @@ class MetricsTableModelTest {
         var model = new MetricsTableModel(ID, createTree(), List.of(coverage, warnings, forensics), Locale.ENGLISH);
 
         assertThat(model.getProviders()).containsExactly(coverage, warnings);
+        assertThat(model.getColumnGroups()).extracting(ColumnGroup::getId).doesNotContain("provider-forensics");
     }
 
     @Test
-    void shouldSelectColumnsAndSaveState() {
+    void shouldSaveStateWithFixedKey() {
         var configuration = createModel().getTableConfiguration();
 
-        assertThat(configuration.isUseButtons()).isTrue();
+        assertThat(configuration.isUseButtons()).isFalse();
         assertThat(configuration.isUseStateSave()).isTrue();
-        assertThat(configuration.getConfiguration())
-                .contains("{\"extend\":\"colvis\",\"columns\":\":not(.always-visible)\"}")
-                .contains("\"stateSaveKey\":\"metrics-aggregation-files\"");
+        assertThat(configuration.getConfiguration()).contains("\"stateSaveKey\":\"metrics-aggregation-files\"");
     }
 
     @Test
@@ -149,6 +160,7 @@ class MetricsTableModelTest {
     private MetricsProvider createProvider(final String id, final Metric first, final Metric... others) {
         var provider = mock(MetricsProvider.class);
         when(provider.getId()).thenReturn(id);
+        when(provider.getDisplayName()).thenReturn(Character.toUpperCase(id.charAt(0)) + id.substring(1));
         when(provider.getProvidedMetrics()).thenReturn(EnumSet.of(first, others));
         return provider;
     }
