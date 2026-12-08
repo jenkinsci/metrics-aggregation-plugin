@@ -46,6 +46,15 @@ public class MetricsAggregator {
     }
 
     /**
+     * Returns all registered {@link MetricsProvider providers}.
+     *
+     * @return the providers
+     */
+    public List<MetricsProvider> getProviders() {
+        return jenkins.getExtensionsFor(MetricsProvider.class);
+    }
+
+    /**
      * Aggregates the metrics of all registered {@link MetricsProvider providers} for the specified build.
      *
      * @param run the build to aggregate the metrics for
@@ -53,7 +62,7 @@ public class MetricsAggregator {
      * @return the aggregated tree
      */
     public ModuleNode aggregate(final Run<?, ?> run, final FilteredLog log) {
-        var trees = jenkins.getExtensionsFor(MetricsProvider.class).stream()
+        var trees = getProviders().stream()
                 .map(provider -> createTree(provider, run, log))
                 .toList();
         return aggregate(run.getParent().getDisplayName(), trees, log);

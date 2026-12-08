@@ -1,0 +1,18 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core">
+
+  <div class="jenkins-details" style="display: flex; align-items: center;">
+    <div class="jenkins-!-margin-right-1" style="text-wrap: nowrap">${%Columns}:</div>
+    <div class="jenkins-select">
+      <select id="metrics-columns-select" class="jenkins-select__input" style="min-width: 12em;">
+        <option value="default">${%Default}</option>
+        <j:forEach var="provider" items="${model.providers}">
+          <option value="${provider.id}">${provider.displayName}</option>
+        </j:forEach>
+        <option value="all">${%All}</option>
+        <option value="custom" disabled="disabled">${%Custom}</option>
+      </select>
+    </div>
+  </div>
+
+</j:jelly>

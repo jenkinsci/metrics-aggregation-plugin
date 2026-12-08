@@ -156,8 +156,10 @@ class MetricsAggregatorTest {
         var jenkins = mock(JenkinsFacade.class);
         when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(List.of(warnings, forensics));
 
-        var aggregated = new MetricsAggregator(jenkins).aggregate(createRun(), log);
+        var aggregator = new MetricsAggregator(jenkins);
+        var aggregated = aggregator.aggregate(createRun(), log);
 
+        assertThat(aggregator.getProviders()).containsExactly(warnings, forensics);
         assertThat(aggregated).hasName(PROJECT);
         assertThat(aggregated.getAllFileNodes())
                 .singleElement()

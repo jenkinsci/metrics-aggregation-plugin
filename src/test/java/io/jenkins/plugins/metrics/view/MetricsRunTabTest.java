@@ -10,7 +10,10 @@ import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Value;
 import hudson.model.Run;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
+import io.jenkins.plugins.metrics.model.MetricsProvider;
+import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -42,6 +45,21 @@ class MetricsRunTabTest {
         assertThat(tab.getTableModel(MetricsRunTab.FILES_TABLE_ID).getRows()).hasSize(1);
         assertThat(tab.getTableRows(MetricsRunTab.FILES_TABLE_ID))
                 .contains("\"fileName\":\"A.java\"", "\"WARNINGS\":{\"display\":\"3\",\"sort\":3.0}");
+    }
+
+    @Test
+    void shouldUseProvidersForColumnGroups() {
+        var provider = mock(MetricsProvider.class);
+        when(provider.getProvidedMetrics()).thenReturn(Set.of(Metric.WARNINGS));
+        var aggregator = createAggregator(createTree());
+        when(aggregator.getProviders()).thenReturn(List.of(provider));
+
+        var tab = new MetricsRunTab(mock(Run.class), aggregator);
+
+        assertThat(tab.getTableModel(MetricsRunTab.FILES_TABLE_ID))
+                .isInstanceOfSatisfying(
+                        MetricsTableModel.class,
+                        model -> assertThat(model.getProviders()).containsExactly(provider));
     }
 
     @Test

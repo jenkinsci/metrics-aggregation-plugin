@@ -63,7 +63,8 @@
       <dependency>
         <groupId>io.jenkins.plugins</groupId>
         <artifactId>data-tables-api</artifactId>
-        <version>2.3.8-1647.vb_492e141cc87</version>
+        <!-- TODO: use the release with the column visibility (jenkinsci/data-tables-api-plugin#753) -->
+        <version>2.3.8-999999-SNAPSHOT</version>
       </dependency>
       <dependency>
         <groupId>io.jenkins.plugins</groupId>
