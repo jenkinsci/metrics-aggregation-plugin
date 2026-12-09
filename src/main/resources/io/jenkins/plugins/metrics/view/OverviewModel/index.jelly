@@ -76,11 +76,12 @@
             <div class="insights-overview__grid insights-overview__grid--metrics">
               <div class="insights-overview__header">${%Metric}</div>
               <div class="insights-overview__header">${%Total}</div>
-              <div class="insights-overview__header">${%Worst}</div>
+              <div class="insights-overview__header insights-overview__header--worst">${%Worst}</div>
               <j:forEach var="summary" items="${softwareMetrics}">
                 <div class="insights-overview__label">${summary.displayName}</div>
                 <div class="insights-overview__value">${summary.total}</div>
-                <div class="insights-overview__worst">${summary.worst} <span class="insights-overview__hint">(${summary.aggregation})</span></div>
+                <div class="insights-overview__value">${summary.worst}</div>
+                <div class="insights-overview__object">${summary.aggregation}</div>
               </j:forEach>
             </div>
           </l:card>
@@ -92,7 +93,7 @@
               <div class="insights-overview__header">${%Metric}</div>
               <div class="insights-overview__header">${%Total}</div>
               <div class="insights-overview__header">${%Files}</div>
-              <div class="insights-overview__header">${%Worst file}</div>
+              <div class="insights-overview__header insights-overview__header--worst">${%Worst file}</div>
               <j:forEach var="summary" items="${provider.metrics}">
                 <div class="insights-overview__label">${summary.displayName}</div>
                 <j:choose>
@@ -104,12 +105,8 @@
                   </j:otherwise>
                 </j:choose>
                 <div class="insights-overview__value">${summary.fileCount}</div>
-                <div class="insights-overview__worst">
-                  <j:if test="${!summary.worstFile.isEmpty()}">
-                    <span class="insights-overview__value">${summary.worstValue}</span>
-                    <span class="insights-overview__file" tooltip="${summary.worstFile}">${summary.worstFile}</span>
-                  </j:if>
-                </div>
+                <div class="insights-overview__value">${summary.worstValue}</div>
+                <div class="insights-overview__object" tooltip="${summary.worstFile}">${summary.worstFile}</div>
               </j:forEach>
             </div>
           </l:card>

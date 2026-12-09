@@ -138,11 +138,13 @@
 }
 
 .insights-overview__grid--metrics {
-    grid-template-columns: minmax(160px, max-content) max-content 1fr;
+    /* metric, total, worst value, element of the worst value (aggregation) */
+    grid-template-columns: minmax(160px, max-content) max-content max-content 1fr;
 }
 
 .insights-overview__grid--files {
-    grid-template-columns: minmax(160px, max-content) max-content max-content minmax(0, 1fr);
+    /* metric, total, files, worst value, worst file */
+    grid-template-columns: minmax(160px, max-content) max-content max-content max-content minmax(0, 1fr);
 }
 
 .insights-overview__header {
@@ -158,18 +160,14 @@
     white-space: nowrap;
 }
 
-.insights-overview__worst {
-    display: flex;
-    gap: 8px;
+/* The worst value consists of two aligned columns: the value and the element (file or aggregation) */
+.insights-overview__header--worst {
+    grid-column: span 2;
+}
+
+.insights-overview__object {
     min-width: 0;
-}
-
-.insights-overview__hint,
-.insights-overview__file {
     color: var(--text-color-secondary);
-}
-
-.insights-overview__file {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
