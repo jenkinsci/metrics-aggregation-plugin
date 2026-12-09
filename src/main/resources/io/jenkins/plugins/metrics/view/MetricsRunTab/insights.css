@@ -1,0 +1,55 @@
+/* Layout of the views of the insights tab: side panel with the views on the left, content on the right */
+.insights-body {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: var(--section-padding);
+    align-items: start;
+}
+
+.insights-body > .insights-content {
+    min-width: 0;
+}
+
+.insights-sidebar {
+    position: sticky;
+    top: calc(var(--header-height) + var(--header-height) + var(--section-padding));
+    width: unset !important;
+
+    #tasks {
+        margin: 0 !important;
+    }
+}
+
+@media (max-width: 970px) {
+    .insights-body {
+        grid-template-columns: 1fr;
+    }
+
+    .insights-sidebar {
+        position: static;
+    }
+}
+
+.insights-scatter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.insights-scatter-controls__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.insights-scatter-controls .jenkins-select__input {
+    min-width: 12em;
+}
+
+.insights-scatter {
+    width: 100%;
+    min-height: 300px;
+}

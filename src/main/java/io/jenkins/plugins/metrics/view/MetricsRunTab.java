@@ -103,6 +103,24 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
         return tree;
     }
 
+    /**
+     * Returns the run of this tab.
+     *
+     * @return the run
+     */
+    public Run<?, ?> getRun() {
+        return run;
+    }
+
+    /**
+     * Returns the model of the scatter plot (URL {@code insights/scatter}).
+     *
+     * @return the model of the scatter plot
+     */
+    public ScatterModel getScatter() {
+        return new ScatterModel(this, getTree(), aggregator.getProviders());
+    }
+
     @Override
     public TableModel getTableModel(final String id) {
         if (FILES_TABLE_ID.equals(id)) {
