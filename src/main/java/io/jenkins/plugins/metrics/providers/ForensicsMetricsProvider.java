@@ -6,7 +6,6 @@ import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
-import hudson.Extension;
 import hudson.model.Run;
 import io.jenkins.plugins.forensics.miner.FileStatistics;
 import io.jenkins.plugins.forensics.miner.ForensicsBuildAction;
@@ -14,6 +13,7 @@ import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.metrics.model.PathNormalizer;
 import java.util.EnumSet;
 import java.util.Set;
+import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the forensics plugins: the number of authors and commits and the code churn of each file.
@@ -22,7 +22,7 @@ import java.util.Set;
  *
  * @author Ullrich Hafner
  */
-@Extension(optional = true)
+@OptionalExtension(requirePlugins = "forensics-api")
 public class ForensicsMetricsProvider extends MetricsProvider {
     static final String ID = "forensics";
 

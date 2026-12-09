@@ -3,6 +3,7 @@ package io.jenkins.plugins.metrics.model;
 import java.util.Locale;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 /**
  * Normalizes the paths of the files that are reported by the different {@link MetricsProvider providers}, so that the
@@ -24,7 +25,7 @@ public class PathNormalizer {
      * @return the normalized path
      */
     public String normalize(final String path) {
-        var unixPath = StringUtils.replace(path, BACK_SLASH, SLASH);
+        var unixPath = path.replace(BACK_SLASH, SLASH);
         var normalized = FilenameUtils.normalizeNoEndSeparator(unixPath, true);
         if (normalized == null) { // the path refers to a parent of the root
             return capitalizeDriveLetter(unixPath);
@@ -42,7 +43,7 @@ public class PathNormalizer {
      */
     public String relativize(final String path, final String base) {
         var normalizedPath = normalize(path);
-        var normalizedBase = StringUtils.removeEnd(normalize(base), SLASH);
+        var normalizedBase = Strings.CS.removeEnd(normalize(base), SLASH);
         if (normalizedBase.isEmpty()) {
             return normalizedPath;
         }

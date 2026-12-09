@@ -9,7 +9,6 @@ import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
-import hudson.Extension;
 import hudson.model.Run;
 import io.jenkins.plugins.analysis.core.model.AnalysisResult;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
@@ -20,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the warnings plugin: the number of warnings and errors of each file. The issues of all static
@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  *
  * @author Ullrich Hafner
  */
-@Extension(optional = true)
+@OptionalExtension(requirePlugins = "warnings-ng")
 public class WarningsMetricsProvider extends MetricsProvider {
     static final String ID = "warnings";
 

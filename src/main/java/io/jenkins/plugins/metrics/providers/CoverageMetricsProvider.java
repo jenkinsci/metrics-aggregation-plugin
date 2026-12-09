@@ -4,7 +4,6 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Metric.MetricValueType;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.util.FilteredLog;
-import hudson.Extension;
 import hudson.model.Run;
 import io.jenkins.plugins.coverage.metrics.steps.CoverageBuildAction;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
@@ -12,6 +11,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the coverage plugin: the code coverage, mutation coverage, tests, and the software metrics
@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  *
  * @author Ullrich Hafner
  */
-@Extension(optional = true)
+@OptionalExtension(requirePlugins = "coverage")
 public class CoverageMetricsProvider extends MetricsProvider {
     static final String ID = "coverage";
 
