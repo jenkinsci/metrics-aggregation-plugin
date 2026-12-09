@@ -14,6 +14,9 @@
       <l:task title="${%Files}"
               icon="symbol-documents-outline plugin-ionicons-api"
               href="${tabUrl}/"/>
+      <l:task title="${%Treemap}"
+              icon="symbol-apps-outline plugin-ionicons-api"
+              href="${tabUrl}/treemap"/>
       <l:task title="${%Scatter Plot}"
               icon="symbol-color-filter-outline plugin-ionicons-api"
               href="${tabUrl}/scatter"/>

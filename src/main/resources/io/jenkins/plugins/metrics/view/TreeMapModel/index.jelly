@@ -1,0 +1,74 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <st:adjunct includes="io.jenkins.plugins.echarts"/>
+
+    <l:app-bar title="${it.tab.displayName}">
+      <div class="insights-scatter-controls">
+        <div class="insights-scatter-controls__item">
+          <span>${%metric-title}:</span>
+          <div class="jenkins-select">
+            <select id="treemap-metric" class="jenkins-select__input">
+              <j:forEach var="group" items="${it.metricGroups}">
+                <optgroup label="${group.displayName}">
+                  <j:forEach var="option" items="${group.columns}">
+                    <option value="${option.name}"
+                            data-larger-better="${it.isLargerBetter(option.name)}"
+                            data-percentage="${it.isPercentage(option.name)}">${option.label}</option>
+                  </j:forEach>
+                </optgroup>
+              </j:forEach>
+            </select>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%aggregation-tooltip}">
+          <span>${%aggregation-title}:</span>
+          <div class="jenkins-select">
+            <select id="treemap-aggregation" class="jenkins-select__input">
+              <j:forEach var="aggregation" items="${it.aggregations.entrySet()}">
+                <option value="${aggregation.key}">${aggregation.value}</option>
+              </j:forEach>
+            </select>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%size-tooltip}">
+          <span>${%size-title}:</span>
+          <div class="jenkins-select">
+            <select id="treemap-size" class="jenkins-select__input">
+              <option value="">${%size-constant}</option>
+              <j:forEach var="metric" items="${it.sizeMetrics}">
+                <option value="${metric.name()}">${metric.displayName}</option>
+              </j:forEach>
+            </select>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%green-tooltip}">
+          <span>${%green-title}:</span>
+          <input type="number" step="any" id="treemap-green" class="jenkins-input insights-threshold"/>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%red-tooltip}">
+          <span>${%red-title}:</span>
+          <input type="number" step="any" id="treemap-red" class="jenkins-input insights-threshold"/>
+        </div>
+      </div>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value="treemap"/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content">
+        <l:card title="${it.displayName}">
+          <div id="insights-treemap" class="insights-chart"/>
+        </l:card>
+      </div>
+    </div>
+
+    <st:bind var="insightsTreeMapProxy" value="${it}"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.TreeMapModel.treemap-model"/>
+  </l:run-subpage>
+
+</j:jelly>

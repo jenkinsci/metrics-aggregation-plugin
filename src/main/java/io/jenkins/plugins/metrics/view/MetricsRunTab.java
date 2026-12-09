@@ -121,6 +121,15 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
         return new ScatterModel(this, getTree(), aggregator.getProviders());
     }
 
+    /**
+     * Returns the model of the tree map (URL {@code insights/treemap}).
+     *
+     * @return the model of the tree map
+     */
+    public TreeMapModel getTreemap() {
+        return new TreeMapModel(this, getTree(), aggregator.getProviders());
+    }
+
     @Override
     public TableModel getTableModel(final String id) {
         if (FILES_TABLE_ID.equals(id)) {

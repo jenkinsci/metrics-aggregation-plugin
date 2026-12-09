@@ -49,7 +49,12 @@
     min-width: 12em;
 }
 
-.insights-scatter {
+.insights-scatter,
+.insights-chart {
     width: 100%;
     min-height: 300px;
+}
+
+.insights-threshold {
+    width: 7em;
 }
