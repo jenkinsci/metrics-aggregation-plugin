@@ -1,7 +1,8 @@
 # Jenkins Metrics Aggregation Plugin
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![GitHub Actions](https://github.com/jenkinsci/metrics-aggregation-plugin/workflows/GitHub%20Actions/badge.svg)](https://github.com/jenkinsci/metrics-aggregation-plugin/actions)
+[![Jenkins Plugin Installs](https://img.shields.io/jenkins/plugin/i/metrics-aggregation.svg?color=red)](https://plugins.jenkins.io/metrics-aggregation)
+[![GitHub Actions](https://github.com/jenkinsci/metrics-aggregation-plugin/workflows/GitHub%20CI/badge.svg)](https://github.com/jenkinsci/metrics-aggregation-plugin/actions)
+[![CodeQL](https://github.com/jenkinsci/metrics-aggregation-plugin/workflows/CodeQL/badge.svg)](https://github.com/jenkinsci/metrics-aggregation-plugin/actions/workflows/codeql.yml)
 
 The Jenkins Metrics Aggregation plugin collects the metrics of the files of a build from several other plugins
 (code coverage, static analysis, source control) and shows them in a single table. So you can see all the metrics
