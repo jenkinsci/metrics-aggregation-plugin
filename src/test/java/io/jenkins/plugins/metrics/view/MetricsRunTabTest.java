@@ -1,0 +1,110 @@
+package io.jenkins.plugins.metrics.view;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import edu.hm.hafner.coverage.FileNode;
+import edu.hm.hafner.coverage.Metric;
+import edu.hm.hafner.coverage.ModuleNode;
+import edu.hm.hafner.coverage.Value;
+import hudson.model.Run;
+import io.jenkins.plugins.metrics.model.MetricsAggregator;
+import io.jenkins.plugins.metrics.model.MetricsProvider;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Tests the class {@link MetricsRunTab}.
+ *
+ * @author Ullrich Hafner
+ */
+class MetricsRunTabTest {
+    @Test
+    void shouldUseMetricsAsUrl() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(new ModuleNode("empty")));
+
+        assertThat(tab.getUrlName()).isEqualTo("insights");
+        assertThat(tab.getDisplayName()).isEqualTo(Messages.RunTab_displayName());
+    }
+
+    @Test
+    void shouldHideTabWithoutFiles() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(new ModuleNode("empty")));
+
+        assertThat(tab.getIconFileName()).isNull();
+    }
+
+    @Test
+    void shouldShowTableOfFiles() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(createTree()));
+
+        assertThat(tab.getIconFileName()).isEqualTo("symbol-analytics-outline plugin-ionicons-api");
+        assertThat(tab.getTableModel(MetricsRunTab.FILES_TABLE_ID).getRows()).hasSize(1);
+        assertThat(tab.getTableRows(MetricsRunTab.FILES_TABLE_ID))
+                .contains("\"fileName\":\"A.java\"", "\"WARNINGS\":{\"display\":\"3\",\"sort\":3.0}");
+    }
+
+    @Test
+    void shouldUseProvidersForColumnGroups() {
+        var provider = mock(MetricsProvider.class);
+        when(provider.getProvidedMetrics()).thenReturn(Set.of(Metric.WARNINGS));
+        var aggregator = createAggregator(createTree());
+        when(aggregator.getProviders()).thenReturn(List.of(provider));
+
+        var tab = new MetricsRunTab(mock(Run.class), aggregator);
+
+        assertThat(tab.getTableModel(MetricsRunTab.FILES_TABLE_ID))
+                .isInstanceOfSatisfying(
+                        MetricsTableModel.class,
+                        model -> assertThat(model.getProviders()).containsExactly(provider));
+    }
+
+    @Test
+    void shouldCacheTreeOfCompletedBuild() {
+        var aggregator = createAggregator(createTree());
+        Run<?, ?> run = mock(Run.class);
+
+        new MetricsRunTab(run, aggregator).getTree();
+        new MetricsRunTab(run, aggregator).getTree();
+
+        verify(aggregator).aggregate(eq(run), any());
+    }
+
+    @Test
+    void shouldNotCacheTreeOfRunningBuild() {
+        var aggregator = createAggregator(createTree());
+        Run<?, ?> run = mock(Run.class);
+        when(run.isBuilding()).thenReturn(true);
+
+        new MetricsRunTab(run, aggregator).getTree();
+        new MetricsRunTab(run, aggregator).getTree();
+
+        verify(aggregator, times(2)).aggregate(eq(run), any());
+    }
+
+    @Test
+    void shouldThrowExceptionForUnknownTable() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(createTree()));
+
+        assertThatExceptionOfType(NoSuchElementException.class)
+                .isThrownBy(() -> tab.getTableModel("unknown"))
+                .withMessageContaining("unknown");
+    }
+
+    private MetricsAggregator createAggregator(final ModuleNode tree) {
+        var aggregator = mock(MetricsAggregator.class);
+        when(aggregator.aggregate(any(Run.class), any())).thenReturn(tree);
+        return aggregator;
+    }
+
+    private ModuleNode createTree() {
+        var root = new ModuleNode("project");
+        var file = new FileNode("A.java", "src/A.java");
+        file.addValue(new Value(Metric.WARNINGS, 3));
+        root.createPackageNode("src").addChild(file);
+        return root;
+    }
+}

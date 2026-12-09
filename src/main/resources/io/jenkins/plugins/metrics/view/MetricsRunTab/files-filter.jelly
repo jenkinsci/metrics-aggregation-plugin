@@ -1,0 +1,18 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core">
+
+  <div style="display: flex; align-items: center;">
+    <div class="jenkins-!-margin-right-1" style="text-wrap: nowrap">${%Files}:</div>
+    <div class="jenkins-select">
+      <select id="metrics-files-filter" class="jenkins-select__input" style="min-width: 14em;"
+              data-default="${model.defaultFileFilter}">
+        <j:forEach var="filter" items="${model.fileFilters}">
+          <option value="${filter.id}"
+                  selected="${filter.id == model.defaultFileFilter ? 'selected' : null}"
+                  disabled="${filter.count == 0 ? 'disabled' : null}">${filter.label} (${filter.count})</option>
+        </j:forEach>
+      </select>
+    </div>
+  </div>
+
+</j:jelly>

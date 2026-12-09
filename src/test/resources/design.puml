@@ -6,18 +6,11 @@ skinparam component {
   BackgroundColor #f8f8f8
 }
 
-[API] <<..metrics.extension>>
 [Model] <<..metrics.model>>
-[Column] <<..metrics.column>>
+[Providers] <<..metrics.providers>>
 [View] <<..metrics.view>>
 
-[View] --> [API]
+[Providers] --> [Model]
 [View] --> [Model]
-
-[Column] --> [Model]
-[Column] --> [API]
-
-[API] --> [Model]
-[API] --> [Model]
 
 @enduml

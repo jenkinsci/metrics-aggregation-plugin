@@ -1,0 +1,37 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+
+  <button type="button" id="metrics-columns-button" class="jenkins-button">
+    <l:icon src="symbol-options-outline plugin-ionicons-api"/>
+    ${%Columns}
+  </button>
+
+  <template id="metrics-columns-template" data-title="${%Visible columns}">
+    <div class="metrics-columns">
+      <div class="metrics-columns__presets">
+        <button type="button" class="jenkins-button jenkins-button--tertiary" data-preset="default">${%Default}</button>
+        <button type="button" class="jenkins-button jenkins-button--tertiary" data-preset="all">${%All}</button>
+      </div>
+      <j:forEach var="group" items="${model.columnGroups}">
+        <fieldset class="metrics-columns__group" data-group="${group.id}">
+          <legend class="metrics-columns__legend">
+            <span class="jenkins-checkbox">
+              <input type="checkbox" id="metrics-group-${group.id}" data-group-toggle="${group.id}"/>
+              <label for="metrics-group-${group.id}">${group.displayName}</label>
+            </span>
+          </legend>
+          <div class="metrics-columns__grid">
+            <j:forEach var="column" items="${group.columns}">
+              <span class="jenkins-checkbox">
+                <input type="checkbox" id="metrics-column-${column.name}" data-column="${column.name}"
+                       data-default="${column.visibleByDefault}"/>
+                <label for="metrics-column-${column.name}">${column.label}</label>
+              </span>
+            </j:forEach>
+          </div>
+        </fieldset>
+      </j:forEach>
+    </div>
+  </template>
+
+</j:jelly>

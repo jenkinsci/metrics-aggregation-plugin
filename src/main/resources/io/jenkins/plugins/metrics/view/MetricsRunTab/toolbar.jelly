@@ -1,0 +1,9 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler">
+
+  <div class="metrics-toolbar">
+    <st:include page="files-filter.jelly"/>
+    <st:include page="columns-dialog.jelly"/>
+  </div>
+
+</j:jelly>

@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.jvnet.hudson.plugins</groupId>
     <artifactId>analysis-pom</artifactId>
-    <version>11.2867.v81ec3848d647</version>
+    <version>12.3451.v55e2906fc6ff</version>
     <relativePath />
   </parent>
 
@@ -31,77 +31,60 @@
       <name>Andreas Pabst</name>
     </developer>
     <developer>
-      <name>Ullrich Hafner</name>
       <id>uhafner</id>
+      <name>Ullrich Hafner</name>
       <email>ullrich.hafner@gmail.com</email>
     </developer>
   </developers>
 
   <scm>
-    <connection>scm:git:git://github.com/jenkinsci/metrics-aggregation-plugin.git</connection>
+    <connection>scm:git:https://github.com/jenkinsci/metrics-aggregation-plugin.git</connection>
     <developerConnection>scm:git:git@github.com:jenkinsci/metrics-aggregation-plugin.git</developerConnection>
-    <url>https://github.com/jenkinsci/metrics-aggregation-plugin</url>
     <tag>${scmTag}</tag>
+    <url>https://github.com/jenkinsci/metrics-aggregation-plugin</url>
   </scm>
 
-
   <properties>
-    <revision>1</revision>
+    <revision>2</revision>
 
     <module.name>${project.groupId}.metrics.aggregation</module.name>
 
-    <j2html.version>1.6.0</j2html.version>
+    <!-- Library Dependencies Versions -->
+    <coverage-model.version>0.86.0</coverage-model.version>
+    <coverage-model-api.version>${coverage-model.version}-13.v16ea_05ef2429</coverage-model-api.version>
 
-    <maven-dependency-plugin.version>3.1.1</maven-dependency-plugin.version>
-    <maven-resources-plugin.version>3.1.0</maven-resources-plugin.version>
-    <mathjs.version>6.0.2</mathjs.version>
-    <bootstrap-select.version>1.13.11</bootstrap-select.version>
-
-    <eclipse-collections.version>9.2.0</eclipse-collections.version>
-
-    <commons.math.version>3.6.1</commons.math.version>
+    <!-- Plugin Dependencies Versions -->
+    <coverage.version>4.3658.v99c44c55d30c</coverage.version>
   </properties>
 
-  <dependencies>
-    <!-- Jenkins Plugin dependencies-->
-    <dependency>
-      <groupId>org.jenkins-ci.plugins</groupId>
-      <artifactId>structs</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-step-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins</groupId>
-      <artifactId>jackson2-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.jenkins.plugins</groupId>
-      <artifactId>commons-math3-api</artifactId>
-    </dependency>
+  <dependencyManagement>
+    <dependencies>
+      <!-- Minimum versions required by this plugin (column visibility) and the coverage plugin -->
+      <dependency>
+        <groupId>io.jenkins.plugins</groupId>
+        <artifactId>data-tables-api</artifactId>
+        <version>2.3.8-1673.vf661a_d2c895c</version>
+      </dependency>
+      <dependency>
+        <groupId>io.jenkins.plugins</groupId>
+        <artifactId>prism-api</artifactId>
+        <version>1.30.0-830.v51e96b_cd8df4</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
-    <!-- UI plugins -->
+  <dependencies>
+    <!-- Plugin Dependencies: the optional dependencies are the sources of the metrics -->
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
-      <artifactId>plugin-util-api</artifactId>
+      <artifactId>coverage</artifactId>
+      <version>${coverage.version}</version>
+      <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
-      <artifactId>font-awesome-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.jenkins.plugins</groupId>
-      <artifactId>bootstrap4-api</artifactId>
-      <version>4.6.0-6</version>
-    </dependency>
-    <dependency>
-      <groupId>io.jenkins.plugins</groupId>
-      <artifactId>echarts-api</artifactId>
+      <artifactId>coverage-model-api</artifactId>
+      <version>${coverage-model-api.version}</version>
     </dependency>
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
@@ -109,97 +92,66 @@
     </dependency>
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
-      <artifactId>jquery3-api</artifactId>
+      <artifactId>forensics-api</artifactId>
+      <optional>true</optional>
     </dependency>
-
-    <!-- other plugins to get metrics from -->
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
-      <artifactId>forensics-api</artifactId>
+      <artifactId>ionicons-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.jenkins.plugins</groupId>
+      <artifactId>jackson3-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.jenkins.plugins</groupId>
+      <artifactId>plugin-util-api</artifactId>
     </dependency>
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
       <artifactId>warnings-ng</artifactId>
+      <optional>true</optional>
     </dependency>
     <dependency>
-      <groupId>io.jenkins.plugins</groupId>
-      <artifactId>coverage</artifactId>
-    </dependency>
-
-    <!-- Java libraries -->
-    <dependency>
-      <groupId>org.eclipse.collections</groupId>
-      <artifactId>eclipse-collections-api</artifactId>
-      <version>${eclipse-collections.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.eclipse.collections</groupId>
-      <artifactId>eclipse-collections</artifactId>
-      <version>${eclipse-collections.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.j2html</groupId>
-      <artifactId>j2html</artifactId>
-      <version>${j2html.version}</version>
+      <groupId>org.jenkins-ci.plugins</groupId>
+      <artifactId>variant</artifactId>
     </dependency>
 
-    <!-- JS archives -->
+    <!-- Test Library Dependencies -->
     <dependency>
-      <groupId>org.webjars</groupId>
-      <artifactId>mathjs</artifactId>
-      <version>${mathjs.version}</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.webjars</groupId>
-      <artifactId>bootstrap-select</artifactId>
-      <version>${bootstrap-select.version}</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- Test dependencies -->
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-cps</artifactId>
+      <groupId>edu.hm.hafner</groupId>
+      <artifactId>coverage-model</artifactId>
+      <version>${coverage-model.version}</version>
+      <classifier>tests</classifier>
+      <type>test-jar</type>
       <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-job</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-basic-steps</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins.workflow</groupId>
-      <artifactId>workflow-durable-task-step</artifactId>
-      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
       <artifactId>plugin-util-api</artifactId>
       <classifier>tests</classifier>
       <scope>test</scope>
-      <exclusions>
-        <exclusion>
-          <groupId>com.google.errorprone</groupId>
-          <artifactId>error_prone_annotations</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
   </dependencies>
 
   <repositories>
     <repository>
-      <id>repo.jenkins-ci.org</id>
-      <url>https://repo.jenkins-ci.org/public/</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+      <id>central</id>
+      <name>Central Repository</name>
+      <url>https://repo.maven.apache.org/maven2</url>
     </repository>
     <repository>
-      <id>incrementals.repo.jenkins-ci.org</id>
-      <url>https://repo.jenkins-ci.org/incrementals/</url>
+      <id>repo.jenkins-ci.org</id>
+      <url>https://repo.jenkins-ci.org/public/</url>
     </repository>
   </repositories>
 
@@ -213,75 +165,16 @@
   <build>
     <plugins>
       <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-pmd-plugin</artifactId>
-        <configuration>
-          <excludes>
-            <exclude>**/table*.js</exclude>
-          </excludes>
-        </configuration>
-      </plugin>
-      <plugin>
         <groupId>org.assertj</groupId>
         <artifactId>assertj-assertions-generator-maven-plugin</artifactId>
         <configuration>
           <packages combine.children="append">
-            <package>io.jenkins.plugins.metrics.extension</package>
             <package>io.jenkins.plugins.metrics.model</package>
+            <package>io.jenkins.plugins.metrics.providers</package>
             <package>io.jenkins.plugins.metrics.view</package>
           </packages>
-          <entryPointClassPackage>io.jenkins.plugins.metrics.assertions</entryPointClassPackage>
-          <excludes combine.children="append">
-            <exclude>.*ITest</exclude>
-          </excludes>
+          <entryPointClassPackage>io.jenkins.plugins.metrics</entryPointClassPackage>
         </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>unpack-dependencies</id>
-            <phase>generate-resources</phase>
-            <goals>
-              <goal>unpack-dependencies</goal>
-            </goals>
-            <configuration>
-              <outputDirectory>${project.build.directory}/webjars</outputDirectory>
-              <includeArtifactIds>mathjs,bootstrap-select</includeArtifactIds>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-resources-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>copy-resources</id>
-            <phase>process-resources</phase>
-            <goals>
-              <goal>copy-resources</goal>
-            </goals>
-            <configuration>
-              <outputDirectory>${project.build.directory}/${project.artifactId}/webjars</outputDirectory>
-              <resources>
-                <resource>
-                  <directory>
-                    ${project.build.directory}/webjars/META-INF/resources/webjars/mathjs/${mathjs.version}
-                  </directory>
-                  <filtering>false</filtering>
-                </resource>
-                <resource>
-                  <directory>
-                    ${project.build.directory}/webjars/META-INF/resources/webjars/bootstrap-select/${bootstrap-select.version}
-                  </directory>
-                  <filtering>false</filtering>
-                </resource>
-              </resources>
-            </configuration>
-          </execution>
-        </executions>
       </plugin>
       <plugin>
         <groupId>org.revapi</groupId>
