@@ -1,5 +1,5 @@
 /**
- * User interface of the metrics aggregation: the metrics tab of a build and its models.
+ * User interface of the metrics aggregation: the insights tab of a build and its models.
  *
  * @author Ullrich Hafner
  */

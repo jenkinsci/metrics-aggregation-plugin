@@ -9,7 +9,7 @@ import jenkins.model.Tab;
 import jenkins.model.TransientActionFactory;
 
 /**
- * Adds the metrics tab to the run page.
+ * Adds the insights tab to the run page.
  *
  * @author Ullrich Hafner
  */

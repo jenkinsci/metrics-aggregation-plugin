@@ -11,7 +11,7 @@ of a file at once, e.g., the coverage, the complexity, the number of warnings, a
 
 The plugin requires no configuration and no pipeline step: the metrics are computed on demand from the results
 that are already recorded by the supported plugins. Each build that has such results provides a new tab
-**Metrics**. This tab shows a table with one row for each file and one column for each metric.
+**Insights** (URL `insights`). This tab shows a table with one row for each file and one column for each metric.
 
 - **Filter the files**: show all files, the source files only (files with coverage or software metrics), or the
   files with warnings. The source files are shown by default.

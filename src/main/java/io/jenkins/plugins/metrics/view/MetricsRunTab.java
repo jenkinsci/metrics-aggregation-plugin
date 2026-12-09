@@ -22,14 +22,13 @@ import org.kohsuke.stapler.bind.JavaScriptMethod;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Defines the metrics tab for a run. The tab shows the metrics of all providers that have been aggregated by the
+ * Defines the insights tab for a run (URL {@code insights}). The tab shows the metrics of all providers that have been aggregated by the
  * {@link MetricsAggregator}. The aggregated tree is computed on demand and cached for completed builds.
  *
  * @author Ullrich Hafner
  */
 public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
-    // TODO: use "metrics" when the coverage plugin does not use this URL for its metrics anymore
-    static final String URL = "metrics-aggregation";
+    static final String URL = "insights";
     static final String FILES_TABLE_ID = "metrics-files";
 
     private static final Logger LOGGER = Logger.getLogger(MetricsRunTab.class.getName());
