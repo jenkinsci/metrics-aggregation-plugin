@@ -3,7 +3,7 @@
 
   <st:documentation>
     Provides the side panel with the views of the insights tab. Expects the variable 'active' with the URL of the
-    selected view (empty for the table of files).
+    selected view (empty for the overview).
   </st:documentation>
 
   <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.insights"/>
@@ -11,8 +11,8 @@
   <j:set var="tabUrl" value="${rootURL}/${it.run.url}${it.urlName}"/>
   <div class="app-page-body__sidebar insights-sidebar" data-active-task="${active}">
     <l:tasks>
-      <l:task title="${%Files}"
-              icon="symbol-documents-outline plugin-ionicons-api"
+      <l:task title="${%Overview}"
+              icon="symbol-grid-outline plugin-ionicons-api"
               href="${tabUrl}/"/>
       <l:task title="${%Treemap}"
               icon="symbol-apps-outline plugin-ionicons-api"
@@ -20,6 +20,9 @@
       <l:task title="${%Scatter Plot}"
               icon="symbol-color-filter-outline plugin-ionicons-api"
               href="${tabUrl}/scatter"/>
+      <l:task title="${%Files}"
+              icon="symbol-documents-outline plugin-ionicons-api"
+              href="${tabUrl}/files"/>
     </l:tasks>
   </div>
 

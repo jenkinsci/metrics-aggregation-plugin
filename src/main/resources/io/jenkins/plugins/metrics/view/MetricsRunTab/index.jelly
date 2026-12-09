@@ -1,27 +1,7 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:dt="/data-tables">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler">
 
-  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
-
-  <j:set var="model" value="${it.getTableModel('metrics-files')}"/>
-
-  <l:run-subpage>
-    <l:app-bar title="${it.displayName}">
-      <st:include page="toolbar.jelly"/>
-    </l:app-bar>
-
-    <div class="insights-body">
-      <j:set var="active" value=""/>
-      <st:include page="insights-sidepanel.jelly"/>
-
-      <div class="insights-content">
-        <l:card title="${%Files}">
-          <dt:table model="${model}"/>
-        </l:card>
-      </div>
-    </div>
-
-    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
-  </l:run-subpage>
+  <!-- The overview is the start page of the tab, the table of files is shown at the URL 'files'. -->
+  <st:include it="${it.overview}" page="index.jelly"/>
 
 </j:jelly>

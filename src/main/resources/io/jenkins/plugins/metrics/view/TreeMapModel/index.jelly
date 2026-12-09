@@ -68,6 +68,7 @@
     </div>
 
     <st:bind var="insightsTreeMapProxy" value="${it}"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.insights-colors"/>
     <st:adjunct includes="io.jenkins.plugins.metrics.view.TreeMapModel.treemap-model"/>
   </l:run-subpage>
 

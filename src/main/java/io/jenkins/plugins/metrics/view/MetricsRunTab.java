@@ -113,6 +113,15 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     }
 
     /**
+     * Returns the model of the overview, the start page of the tab (URL {@code insights/}).
+     *
+     * @return the model of the overview
+     */
+    public OverviewModel getOverview() {
+        return new OverviewModel(this, getTree(), aggregator.getProviders());
+    }
+
+    /**
      * Returns the model of the scatter plot (URL {@code insights/scatter}).
      *
      * @return the model of the scatter plot

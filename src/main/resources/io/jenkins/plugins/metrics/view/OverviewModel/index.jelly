@@ -1,0 +1,125 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <j:set var="coverageSummaries" value="${it.coverageSummaries}"/>
+  <j:set var="softwareMetrics" value="${it.softwareMetrics}"/>
+
+  <l:run-subpage>
+    <l:app-bar title="${it.tab.displayName}">
+      <j:if test="${!coverageSummaries.isEmpty()}">
+        <div class="insights-scatter-controls">
+          <div class="insights-scatter-controls__item" tooltip="${%green-tooltip}">
+            <span>${%green-title}:</span>
+            <input type="number" step="any" id="overview-green" class="jenkins-input insights-threshold"/>
+          </div>
+          <div class="insights-scatter-controls__item" tooltip="${%red-tooltip}">
+            <span>${%red-title}:</span>
+            <input type="number" step="any" id="overview-red" class="jenkins-input insights-threshold"/>
+          </div>
+        </div>
+      </j:if>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value=""/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content insights-overview">
+
+        <l:card title="${%Files}">
+          <div class="insights-overview__counts">
+            <j:forEach var="count" items="${it.fileCounts}">
+              <div class="insights-overview__count">
+                <div class="insights-overview__count-value">${count.count}</div>
+                <div class="insights-overview__count-label">${count.label}</div>
+              </div>
+            </j:forEach>
+            <div class="insights-overview__count">
+              <div class="insights-overview__count-value">${it.providerCount}</div>
+              <div class="insights-overview__count-label">${%Providers}</div>
+            </div>
+          </div>
+        </l:card>
+
+        <j:if test="${!coverageSummaries.isEmpty()}">
+          <l:card title="${%Coverage}">
+            <div class="insights-overview__rings">
+              <j:forEach var="summary" items="${coverageSummaries}">
+                <div class="insights-ring-widget">
+                  <div class="insights-ring" data-value="${summary.percentage}">
+                    <div class="insights-ring__hole">
+                      <div class="insights-ring__label">${summary.text}</div>
+                    </div>
+                  </div>
+                  <div class="insights-ring-widget__title">${summary.displayName}</div>
+                  <j:if test="${summary.hasItems()}">
+                    <div class="insights-ring-widget__counts">${summary.covered} / ${summary.total}</div>
+                    <j:choose>
+                      <j:when test="${summary.missed == 0}">
+                        <div class="insights-ring-widget__perfect">${%Perfect}</div>
+                      </j:when>
+                      <j:otherwise>
+                        <div class="insights-ring-widget__missed">${%missed(summary.missed)}</div>
+                      </j:otherwise>
+                    </j:choose>
+                  </j:if>
+                </div>
+              </j:forEach>
+            </div>
+          </l:card>
+        </j:if>
+
+        <j:if test="${!softwareMetrics.isEmpty()}">
+          <l:card title="${%Software Metrics}">
+            <div class="insights-overview__grid insights-overview__grid--metrics">
+              <div class="insights-overview__header">${%Metric}</div>
+              <div class="insights-overview__header">${%Total}</div>
+              <div class="insights-overview__header">${%Worst}</div>
+              <j:forEach var="summary" items="${softwareMetrics}">
+                <div class="insights-overview__label">${summary.displayName}</div>
+                <div class="insights-overview__value">${summary.total}</div>
+                <div class="insights-overview__worst">${summary.worst} <span class="insights-overview__hint">(${summary.aggregation})</span></div>
+              </j:forEach>
+            </div>
+          </l:card>
+        </j:if>
+
+        <j:forEach var="provider" items="${it.providerSummaries}">
+          <l:card title="${provider.displayName}">
+            <div class="insights-overview__grid insights-overview__grid--files">
+              <div class="insights-overview__header">${%Metric}</div>
+              <div class="insights-overview__header">${%Total}</div>
+              <div class="insights-overview__header">${%Files}</div>
+              <div class="insights-overview__header">${%Worst file}</div>
+              <j:forEach var="summary" items="${provider.metrics}">
+                <div class="insights-overview__label">${summary.displayName}</div>
+                <j:choose>
+                  <j:when test="${summary.notSummable}">
+                    <div class="insights-overview__value" tooltip="${%not-summable}">${summary.total}</div>
+                  </j:when>
+                  <j:otherwise>
+                    <div class="insights-overview__value">${summary.total}</div>
+                  </j:otherwise>
+                </j:choose>
+                <div class="insights-overview__value">${summary.fileCount}</div>
+                <div class="insights-overview__worst">
+                  <j:if test="${!summary.worstFile.isEmpty()}">
+                    <span class="insights-overview__value">${summary.worstValue}</span>
+                    <span class="insights-overview__file" tooltip="${summary.worstFile}">${summary.worstFile}</span>
+                  </j:if>
+                </div>
+              </j:forEach>
+            </div>
+          </l:card>
+        </j:forEach>
+
+      </div>
+    </div>
+
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.insights-colors"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.OverviewModel.overview-model"/>
+  </l:run-subpage>
+
+</j:jelly>
