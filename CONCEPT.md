@@ -1,0 +1,151 @@
+# Konzept: Neues metrics-aggregation-plugin
+
+Stand: 9. Dezember 2026
+
+## Ziel
+
+Das veraltete metrics-aggregation-plugin (entstanden aus der Masterarbeit von Andreas Pabst, siehe `Masterarbeit_Andreas_Pabst.pdf`) wird komplett neu geschrieben. Es sammelt Metriken aus anderen Jenkins-Plugins (Coverage, Warnings, Forensics, später JUnit) und stellt sie gemeinsam im Stil des neuen UI des Coverage- und Warnings-Plugins dar.
+
+Erste Visualisierungen:
+
+- Overview
+- TreeMap
+- Scatter-Plot
+- Tabelle (Dateien, Methoden)
+
+Die alten Klassen werden nicht übernommen, nur die Ideen. Den PMD-Teil der Masterarbeit braucht es nicht mehr, Software-Metriken liefert inzwischen der `MetricsParser` im coverage-model.
+
+## Grundentscheidung: coverage-model als Metrik-Modell
+
+Ein eigenes, zweites Metrik-Modell ist nicht nötig. Das coverage-model enthält schon alles Wesentliche:
+
+- Das Enum `Metric` kennt bereits `WARNINGS`, `ERRORS`, `BUGS`, `DUPLICATIONS`, `VULNERABILITIES`, `AUTHORS`, `COMMITS`, `CODE_CHURN`, `TESTS`, `TEST_SUCCESS_RATE`, LOC, NCSS und die Komplexitäten.
+- Der `Node`-Baum (Module → Package → File → Class → Method) mit eingebauter Aggregation (SUM/MEAN, `MetricAggregation` OVERALL/MAXIMUM/MINIMUM) ersetzt `ClassMetricsMeasurement`, `MethodMetricsMeasurement`, `MetricsTreeNode` und die alte Merge-Logik.
+- Formatter, Tendenz (`MetricTendency`) und Serialisierung sind vorhanden.
+
+Bewusste Einschränkung: `Metric` ist ein geschlossenes Enum. Fremde Plugins können keine eigenen Metriken mitbringen. Da die relevanten Quellen alle aus eigener Hand stammen, bleiben wir beim Enum; neue Metriken kommen per Release ins coverage-model. Beschreibungen der Metriken bleiben lokalisiert im `HelpModel` des Coverage-Plugins, nicht im Modell.
+
+## Änderungen im coverage-model (Schritt 1, erledigt)
+
+1. Neuer `MetricValueType.FILE_METRIC` für `WARNINGS`, `BUGS`, `ERRORS`, `DUPLICATIONS`, `VULNERABILITIES`, `AUTHORS`, `COMMITS`, `CODE_CHURN`. Für diese Metriken liefern `getTargetNodes()`/`getTargetNodeMetric()` Dateien statt Klassen. Das Coverage-Plugin (`WorstValuesModel`, `HelpModel`, `HotspotsModel`) behandelt `FILE` bereits.
+2. Fix im `FileNodeMerger`: Werte, die direkt an einer Datei hängen und keine Coverage sind, gingen beim Merge verloren (nur Coverage aus Zeilenzählern und die Komplexität der Quelle blieben erhalten). Jetzt bleiben alle Nicht-Coverage-Werte beider Dateien erhalten; bei gleicher Metrik gewinnt der schlechtere Wert (`selectWorse`, gleiche Regel wie in `Node.merge`). Die Sonderbehandlung für `CYCLOMATIC_COMPLEXITY` entfällt.
+3. Neuer `FileMetricTest`: Zielknoten, OVERALL/MAX/MIN nach Merge eines Coverage-Baums mit einem Baum mit Dateiwerten, Line Coverage bleibt erhalten, Klassenwerte werden pro Datei summiert, schlechterer Wert bei gleicher Metrik, Werte verschiedener Metriken beider Dateien bleiben erhalten.
+
+Hinweis: Die Fallback-Logik in `ValueCalculator.collectTargetValues` nutzt gespeicherte Werte auf gröberer Ebene, wenn Klassen keinen Wert haben. Die Aggregation von Dateiwerten hätte also auch ohne `FILE_METRIC` funktioniert; der neue Typ korrigiert vor allem die Zielknoten für Listen in der UI.
+
+Erledigt: PR #383 (Branch `file-metrics`), released als coverage-model 0.86.0.
+
+## coverage-model-api-plugin (Schritt 2, erledigt)
+
+Wird benötigt: Das Coverage-Plugin bündelte `coverage-model-x.y.z.jar` direkt in `WEB-INF/lib`. Bündelt ein zweites Plugin dieselbe Bibliothek, entstehen Classloader-Konflikte (die `Node`-Klassen beider Plugins sind verschieden, ein Cast schlägt fehl). Vorlage ist das `analysis-model-api-plugin`.
+
+Stand:
+
+- Repository `coverage-model-api-plugin` (Hosting-Request bei jenkinsci durch), erstes Release `0.86.0-13.v16ea_05ef2429`. Die Plugin-Version beginnt mit der Version des coverage-model (`revision = ${coverage-model.version}`).
+- Das API-Plugin bündelt nur `coverage-model` (`hpi.strictBundledArtifacts`), die übrigen Bibliotheken kommen über `plugin-util-api` und `jackson3-api`. Die Klassen des Modells stehen in seiner `hudson.remoting.ClassFilter`.
+- Das Coverage-Plugin hängt seit jenkinsci/coverage-plugin#923 vom API-Plugin ab (released als `4.3658.v99c44c55d30c`) und bündelt das Modell nicht mehr.
+- Neue serialisierbare Klassen im coverage-model müssen ab jetzt in der `ClassFilter` des API-Plugins registriert werden.
+
+## Architektur des neuen Plugins
+
+### Extension Point
+
+```java
+public abstract class MetricsProvider implements ExtensionPoint {
+    public abstract String getId();                     // "warnings", "forensics", "coverage"
+    public abstract String getDisplayName();
+    public abstract Set<Metric> getProvidedMetrics();   // Doku, Konflikt-Check, Spaltenauswahl
+    public abstract Node createTree(Run<?, ?> run, FilteredLog log); // leerer ModuleNode als NullObject
+}
+```
+
+Kein `null` im Plugin: fehlende Ergebnisse werden über NullObjects (z. B. leerer `ModuleNode`) abgebildet.
+
+### Provider
+
+Zunächst im Metrics-Plugin selbst, mit optionalen Dependencies und `@OptionalExtension(requirePlugins = ...)` aus dem Variant-Plugin (`@Extension(optional = true)` ist deprecated). So muss in Warnings und Forensics vorerst nichts released werden.
+
+- Coverage: Node aus `CoverageBuildAction.getResult()` übernehmen (mit oder ohne Coverage-Werte, konfigurierbar).
+- Warnings: alle `ResultAction`s eines Builds → `Report` → nach Datei gruppieren → FileNodes mit WARNINGS/ERRORS. Die Logik aus dem alten `WarningsMetricsProviderFactory` kann als Vorlage dienen.
+- Forensics: `RepositoryStatistics` → FileNodes mit AUTHORS, COMMITS, CODE_CHURN.
+- JUnit: später. Tests hängen an Testklassen, nicht an Produktionsklassen; sinnvoll nur auf Projekt-/Modulebene.
+
+Regel: Jede Metrik gehört genau einem Provider. Der Provider fasst intern selbst zusammen (z. B. Summe über alle `ResultAction`s). Der Aggregator merged nur Bäume mit disjunkten Metriken und protokolliert Konflikte (der Merge nimmt bei gleicher Metrik den schlechteren Wert, das ist für Zähler aus zwei Quellen falsch).
+
+### Aggregator
+
+Baut einen kanonischen Baum mit workspace-relativen, normalisierten Pfaden als Schlüssel und hängt die FileNodes der Provider dort ein (`FileNode.getId()` = relativer Pfad + Name). Größtes Risiko ist die Pfad-Identität: Warnings liefert oft absolute Pfade, Forensics relative zum Repository-Root, Coverage relative zu Source-Roots (`PathResolver` im Coverage-Plugin). Dafür zuerst Tests schreiben.
+
+### Berechnungszeitpunkt
+
+- Phase 1: transient über `TransientActionFactory<Run>` (wie `RunTabFactory` im Coverage-Plugin). Kein Pipeline-Step nötig. Umgesetzt: Cache `WeakHashMap<Run, SoftReference<ModuleNode>>` in `MetricsRunTab`, laufende Builds werden nicht gecacht.
+- Phase 2: optionaler Step `recordMetrics`, der den aggregierten Node persistiert (wie `CoverageXmlStream`). Erst damit Trends, Deltas zum Referenz-Build und Quality Gates.
+
+## Stand der Umsetzung (Schritt 3 und erste UI)
+
+Branch `aggregation-model`, Draft-PR jenkinsci/metrics-aggregation-plugin#41. Die alten Klassen, Views, JS-Charts, die Spalte und der PMD-Teil sind entfernt.
+
+Pakete:
+
+- `model`: `MetricsProvider` (Extension Point wie oben), `MetricsAggregator`, `PathNormalizer`.
+- `providers`: `CoverageMetricsProvider`, `WarningsMetricsProvider`, `ForensicsMetricsProvider`, alle mit `@OptionalExtension(requirePlugins = "coverage" | "warnings-ng" | "forensics-api")` und optionalen Dependencies; `variant` ist deshalb eine Pflicht-Dependency.
+- `view`: `MetricsRunTabFactory`, `MetricsRunTab` (`jenkins.model.Tab`, neue Build-Seite und Legacy-Layout), `MetricsTableModel`.
+
+Details:
+
+- `PathNormalizer` arbeitet nur auf Strings (Dateien liegen auf dem Agent): `normalize()` (Backslashes, `.`/`..`, Laufwerksbuchstabe groß), `relativize(path, base)` (Workspace-Präfix entfernen, Windows ohne Groß-/Kleinschreibung), `getFileName()`.
+- `MetricsAggregator` kopiert alle `FileNode`s der Provider, normalisiert den Pfad und merged Dateien mit gleichem Pfad über `Node.merge`. Die Pakete des aggregierten Baums sind die Ordner der Pfade (`src/main/java/edu/hm` → `src.main.java.edu.hm`). Meldet derselbe Wert einer Datei aus mehreren Quellen, wird ein Fehler protokolliert und der schlechtere Wert genommen. Stimmen die Dateinamen bei gleichem Pfad nicht überein, wird die zweite Datei übersprungen (`Node.setName` ist package-private). Fehler gehen als WARNING ins Jenkins-Log.
+- Coverage: `Node.merge` über die Ergebnisse aller `CoverageBuildAction`s (noch nicht konfigurierbar, ob Coverage-Werte übernommen werden). Geliefert werden alle Metriken außer Containern und `FILE_METRIC`.
+- Warnings: Issues aller `ResultAction`s nach Datei gruppiert, Pfad über `relativize(issue.getAbsolutePath(), issue.getPath())`. `ERRORS` = Severity ERROR (nur wenn > 0), `WARNINGS` = übrige Issues. Issues ohne Datei werden ignoriert.
+- Forensics: `FileStatistics` aller `ForensicsBuildAction`s → AUTHORS, COMMITS, CODE_CHURN.
+- Tab „Insights“ (de: „Einblicke“), URL `insights`. `metrics` scheidet aus, weil Coverage-Ergebnisse mit der ID `metrics` dieselbe URL belegen (die gespeicherte Action gewinnt), `metrics-aggregation` war zu lang. Tabelle mit Datei, Ordner und einer Spalte pro Metrik (`DetailedCell` mit Anzeige- und Sortierwert, „-“ ohne Wert).
+- Spaltenauswahl: eigener Dialog „Spalten“ (Jenkins `dialog.modal`, Inhalt aus einem `<template>`) statt des `colvis`-Buttons von DataTables (dessen Liste scrollt bei vielen Metriken nicht, weil das Popover im scrollenden `table-responsive`-Container hängt). Gruppen: Datei (Ordner), Coverage (`MetricValueType.COVERAGE`), Software-Metriken (METRIC, METHOD_METRIC, CLASS_METRIC), je Provider die `FILE_METRIC`s, „Sonstige“. Gruppen-Checkbox mit Zwischenzustand, Voreinstellungen „Standard“ und „Alle“. Standardmäßig sichtbar: Line, Branch, Mutation, LOC, Cyclomatic Complexity, Warnings, Errors, Authors, Commits, Code Churn. Die Spalten werden über `columns.name` angesprochen.
+- Dateifilter in der App-Bar: Alle Dateien, Quelldateien (Coverage oder Software-Metriken), Dateien mit Warnungen (WARNINGS, ERRORS, BUGS, DUPLICATIONS, VULNERABILITIES > 0), jeweils mit Anzahl. Standard: Quelldateien, falls vorhanden. Filter im Browser über `$.fn.dataTable.ext.search` und Zeilen-Flags `sourceFile`/`withWarnings`, Auswahl in `localStorage`.
+- Zustand der Tabelle (sichtbare Spalten, Sortierung) mit festem Schlüssel `metrics-aggregation-files`, also für alle Builds gleich; Seitenlänge „Optimal“.
+- Dafür erweitert: `data-tables-api` (jenkinsci/data-tables-api-plugin#753, Release `2.3.8-1673.vf661a_d2c895c`): `ColumnBuilder.withVisible/withName/withClassName`, `TableConfiguration.columnVisibility()` und `stateSave(String key)`. Details zur Recherche in `.claude/notes/metrics-column-selection.md` der Entwicklungsumgebung.
+
+- Sidepanel und Scatter-Plot (Branch `scatter-plot`): Beide Seiten nutzen `l:run-subpage` (auch im Legacy-Layout) mit einem eigenen Sidepanel (`insights-sidepanel.jelly`: Dateien, Streudiagramm) links und dem Inhalt rechts, Layout wie im Coverage-Plugin (`insights.css`). `insights.js` markiert den Tab „Insights“ und den aktiven Eintrag im Sidepanel auch auf Unterseiten. Scatter unter `insights/scatter` (`MetricsRunTab.getScatter()` → `ScatterModel`), Daten spaltenweise wie im Coverage-Plugin, Achsen frei wählbar mit denselben Gruppen wie im Spaltendialog (`MetricGroups`, aus `MetricsTableModel` herausgezogen), Aggregation Gesamt/Maximum/Minimum, Punktgröße über eine absolute Metrik (Standard NCSS bzw. LOC). Standardachsen: Line Coverage gegen Cyclomatic Complexity, sonst Warnings bzw. Code Churn. Noch kein Klick auf einen Punkt (es gibt noch keine Detailansicht einer Datei).
+
+Bekannte Einschränkungen:
+
+- Coverage-Pfade sind nur dann workspace-relativ, wenn das Coverage-Plugin die Quelldateien gefunden hat (`sourceDirectories`). Sonst sind sie relativ zum Source-Root, und dieselbe Datei erscheint in zwei Zeilen. Nächster Schritt: Abgleich über Source-Roots bzw. Pfad-Suffixe im Aggregator.
+- Forensics-Pfade sind relativ zum Repository-Root; passt nur, wenn das Repository im Workspace-Root liegt.
+- Der Baum wird beim ersten Aufruf des Tabs berechnet (alle Ergebnisse werden geladen).
+
+Erfahrungen:
+
+- Optionale Dependencies: Ist die installierte Version älter als die im Manifest geforderte (z. B. SNAPSHOT `4.999999` gegen Release `4.3658`), hängt Jenkins die Dependency nicht an, und die optionale Extension wird ohne sichtbare Meldung übersprungen. Daher immer gegen Releases bauen.
+- Das Coverage-Plugin verlangt neuere Versionen von `prism-api` und `data-tables-api` als der BOM, daher `dependencyManagement` in der POM (sonst schlägt der InjectedTest fehl).
+- Der Maven-Wrapper fehlt noch (PR #40). Bis dahin mit `mvn` und `JAVA_HOME` auf JDK 21 oder 25 bauen (Homebrew-Maven nutzt sonst Java 27, der Enforcer lehnt das ab).
+
+## TODO (nach dem ersten Release)
+
+1. **Renderer/Badges wie im Coverage-Plugin**: Coverage-Metriken (Prozentwerte) als gefärbte Badges darstellen, damit die Tabelle wie der Coverage-Tab aussieht. Absolute Metriken (LOC, Komplexität, Warnungen, Commits) zunächst nicht färben; später ggf. relativ (Quantile über alle Dateien) oder über Schwellwerte, Richtung über `Metric.getTendency()`. Coverage ist nur optionale Dependency: die generischen Bausteine (Farbgebung, `ElementFormatter`) besser in eine gemeinsame Bibliothek bzw. langfristig ins Metrics-Plugin ziehen, statt das Coverage-Plugin zur Pflicht zu machen.
+2. **Package-Spalte**: Das echte Package geht bei der Aggregation verloren (Pakete werden aus den Ordnern gebildet). Package von den Providern übernehmen (Coverage: `PackageNode` der Datei, Warnings: `Issue.getPackageName()`, Coverage bevorzugt), sonst Fallback auf den Ordner. In der Tabelle eigene Spalte „Package“ in der Gruppe „Datei“, standardmäßig sichtbar, wenn es Packages gibt; dann den Ordner standardmäßig ausblenden.
+3. **Deltas**: Für den ersten Stand nur Gesamtwerte. Deltas zum Referenz-Build später („Was hat sich in diesem Build/PR verschlechtert?“): Baum des Referenz-Builds transient mitberechnen (Referenz-Build über Forensics bzw. Coverage) oder robuster mit dem persistierenden Step aus Phase 2. UI wie im Coverage-Plugin: Spaltenmodus Werte/Deltas/kombiniert und Dateifilter „Geänderte Dateien“.
+
+## UI
+
+Vorlage ist das neue UI des Coverage-Plugins (`RunTab`, `OverviewModel`, `TreeMapModel`, `ScatterModel`, `FilesModel`, `HistogramBuckets`). Die Models dort hängen an `CoverageViewModel` (`parent`) und haben package-private Konstruktoren.
+
+- Kurzfristig: öffentliche Bausteine direkt nutzen (`TreeMapNodeConverter`, `ElementFormatter`, `ColorProviderFactory`); `ScatterModel`, `TreeMapModel` und Tabellen als schlanke Varianten gegen ein eigenes `MetricsViewModel` nachbauen.
+- Langfristig: Die Software-Metriken (`METRICS`-Parser, LOC, Komplexität) wandern aus dem Coverage-Plugin ins Metrics-Plugin; das Coverage-Plugin konzentriert sich auf Coverage, Mutation und Tests und wird selbst ein Provider. Generische Chart- und Tabellen-Bausteine liegen dann im Metrics-Plugin. Kompatibilität für bestehende Pipelines mit `recordCoverage(tools: [[parser: 'METRICS']])` beachten.
+
+## Was vom alten Plugin bleibt
+
+Übernommen werden Ideen:
+
+- Extension Point für Provider, Seite „verfügbare Metriken"
+- Gruppierungslogik aus `WarningsMetricsProviderFactory`
+- Projekt-Übersichtszeilen pro Provider (neu als Overview-Karten)
+- Metrik-Kombinationen aus Kapitel 3.3 der Masterarbeit, vor allem CRAP (Methoden-Coverage und Komplexität liegen im coverage-model schon auf Methodenebene vor; `HotspotsModel` kombiniert beides bereits)
+
+Ersetzt werden: Paket `model`, `MetricsTreeNode`, `MetricsTableModel`, `JacksonFacade`, eigene JS-Charts (histogram, scatterplot, tree-chart), `ClassDetailsView` (→ `FileDetailsModel`/Source-View), `ProjectMetricsColumn` (→ Vorlage `CoverageMetricColumn`), PMD-Teil.
+
+## Reihenfolge
+
+1. coverage-model: `FILE_METRIC` und Merge-Fix. Erledigt (0.86.0).
+2. coverage-model-api-plugin nach dem Muster von `analysis-model-api-plugin`. Erledigt (`0.86.0-13.v16ea_05ef2429`, Coverage-Plugin `4.3658.v99c44c55d30c`).
+3. Neues Metrics-Plugin: Extension Point, Aggregator mit Pfad-Normalisierung, Provider für Warnings, Forensics und Coverage. Umgesetzt (PR #41); offen ist der Pfadabgleich für Coverage ohne aufgelöste Quelldateien.
+4. UI: Overview, Tabelle, Scatter, TreeMap im Coverage-Stil, transient berechnet. Tabelle der Dateien mit Dateifilter und Spaltendialog umgesetzt (PR #41, erstes Release 2.x); Overview, Scatter und TreeMap offen. Später: Upgrade von `data-tables-api` auf DataTables 3 (eigenes Projekt, alle Extensions auf neue Major-Versionen).
+5. Danach: persistierender Step, Trends und Quality Gates, abgeleitete Metriken (CRAP), JUnit, Migration der Software-Metriken aus dem Coverage-Plugin.
