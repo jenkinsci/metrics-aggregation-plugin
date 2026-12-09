@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
@@ -34,6 +35,15 @@ public class MetricsTableModel extends TableModel {
     static final String FILE_NAME = "fileName";
     static final String FOLDER = "folder";
     static final String NO_VALUE = "-";
+
+    /** Property of a row that marks source files, i.e. files with coverage or software metrics. */
+    static final String SOURCE_FILE = "sourceFile";
+    /** Property of a row that marks files with warnings of static analysis tools. */
+    static final String WITH_WARNINGS = "withWarnings";
+
+    static final String ALL_FILES_FILTER = "all";
+    static final String SOURCE_FILES_FILTER = "source";
+    static final String WARNINGS_FILTER = "warnings";
 
     /** The key to store the state of the table in the browser. */
     static final String STATE_KEY = "metrics-aggregation-files";
@@ -53,6 +63,8 @@ public class MetricsTableModel extends TableModel {
 
     private static final Set<MetricValueType> SOFTWARE_METRICS =
             EnumSet.of(MetricValueType.METRIC, MetricValueType.METHOD_METRIC, MetricValueType.CLASS_METRIC);
+    private static final Set<Metric> WARNING_METRICS =
+            EnumSet.of(Metric.WARNINGS, Metric.ERRORS, Metric.BUGS, Metric.DUPLICATIONS, Metric.VULNERABILITIES);
     private static final String SLASH = "/";
     private static final double NO_VALUE_SORT = -1.0;
 
@@ -178,9 +190,55 @@ public class MetricsTableModel extends TableModel {
                 .noneMatch(provider -> provider.getProvidedMetrics().contains(metric));
     }
 
+    /**
+     * Returns the filters for the files of this table: all files, the source files (files with coverage or software
+     * metrics), and the files with warnings.
+     *
+     * @return the filters, including the number of matching files
+     */
+    public List<FileFilter> getFileFilters() {
+        var files = tree.getAllFileNodes();
+        return List.of(
+                new FileFilter(ALL_FILES_FILTER, Messages.Filter_AllFiles(), files.size()),
+                new FileFilter(
+                        SOURCE_FILES_FILTER,
+                        Messages.Filter_SourceFiles(),
+                        files.stream().filter(this::isSourceFile).count()),
+                new FileFilter(
+                        WARNINGS_FILTER,
+                        Messages.Filter_FilesWithWarnings(),
+                        files.stream().filter(this::hasWarnings).count()));
+    }
+
+    /**
+     * Returns the ID of the filter that is selected by default: the source files if there are any, otherwise all
+     * files.
+     *
+     * @return the ID of the default filter
+     */
+    public String getDefaultFileFilter() {
+        if (tree.getAllFileNodes().stream().anyMatch(this::isSourceFile)) {
+            return SOURCE_FILES_FILTER;
+        }
+        return ALL_FILES_FILTER;
+    }
+
+    private boolean isSourceFile(final FileNode file) {
+        return file.getMetrics().stream()
+                .anyMatch(metric ->
+                        metric.getType() == MetricValueType.COVERAGE || SOFTWARE_METRICS.contains(metric.getType()));
+    }
+
+    private boolean hasWarnings(final FileNode file) {
+        return WARNING_METRICS.stream()
+                .map(file::getValue)
+                .flatMap(Optional::stream)
+                .anyMatch(value -> value.asDouble() > 0);
+    }
+
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new TableConfiguration().stateSave(STATE_KEY);
+        return new TableConfiguration().stateSave(STATE_KEY).optimalPageLength();
     }
 
     @Override
@@ -223,6 +281,8 @@ public class MetricsTableModel extends TableModel {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put(FILE_NAME, file.getName());
         row.put(FOLDER, getFolder(file.getRelativePath()));
+        row.put(SOURCE_FILE, isSourceFile(file));
+        row.put(WITH_WARNINGS, hasWarnings(file));
         for (Metric metric : metrics) {
             row.put(metric.name(), createCell(file, metric));
         }

@@ -1,15 +1,76 @@
 /* global jQuery3, dialog */
 /**
- * Opens a dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
- * group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the columns
- * is stored by DataTables (see TableConfiguration#stateSave).
+ * Controls of the metrics table:
+ * <ul>
+ *   <li>A filter for the files (all files, source files, files with warnings). The selected filter is stored in the
+ *   local storage of the browser.</li>
+ *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
+ *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
+ *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
+ * </ul>
  */
 jQuery3(document).ready(function ($) {
-    const table = $('#metrics-files');
-    const button = document.getElementById('metrics-columns-button');
-    const template = document.getElementById('metrics-columns-template');
-    if (table.length === 0 || !button || !template) {
+    const TABLE_ID = 'metrics-files';
+    const FILTER_STORAGE_KEY = 'jenkins-metrics-aggregation-files-filter';
+    const ROW_PROPERTIES = {source: 'sourceFile', warnings: 'withWarnings'};
+
+    const table = $('#' + TABLE_ID);
+    if (table.length === 0) {
         return;
+    }
+
+    /**
+     * Returns the stored filter if it is an enabled option of the specified select box.
+     *
+     * @param {HTMLSelectElement} select the select box with the filters
+     * @return {String|undefined} the stored filter, or undefined if there is no valid stored filter
+     */
+    function getStoredFilter(select) {
+        let stored;
+        try {
+            stored = localStorage.getItem(FILTER_STORAGE_KEY);
+        }
+        catch (ignore) {
+            return undefined;
+        }
+        const option = Array.from(select.options).find(o => o.value === stored && !o.disabled);
+        return option ? option.value : undefined;
+    }
+
+    function storeFilter(filter) {
+        try {
+            localStorage.setItem(FILTER_STORAGE_KEY, filter);
+        }
+        catch (ignore) {
+            // the local storage is not available, the filter is not stored
+        }
+    }
+
+    /**
+     * Filters the rows of the metrics table by the selected filter.
+     */
+    function initializeFilesFilter() {
+        const select = document.getElementById('metrics-files-filter');
+        if (!select) {
+            return;
+        }
+        select.value = getStoredFilter(select) || select.dataset.default;
+
+        $.fn.dataTable.ext.search.push(function (settings, _searchData, _index, rowData) {
+            if (settings.nTable.id !== TABLE_ID) {
+                return true;
+            }
+            const property = ROW_PROPERTIES[select.value];
+            return property === undefined || rowData[property] === true;
+        });
+
+        select.addEventListener('change', () => {
+            storeFilter(select.value);
+            table.DataTable().draw();
+        });
+        if ($.fn.dataTable.isDataTable(table)) {
+            table.DataTable().draw();
+        }
     }
 
     /**
@@ -66,7 +127,7 @@ jQuery3(document).ready(function ($) {
      */
     function createContent(dataTable) {
         const content = document.createElement('div');
-        content.appendChild(template.content.cloneNode(true));
+        content.appendChild(getTemplate().content.cloneNode(true));
 
         const checkboxes = Array.from(content.querySelectorAll('[data-column]'));
         checkboxes.forEach(checkbox => {
@@ -101,10 +162,26 @@ jQuery3(document).ready(function ($) {
         return content;
     }
 
-    button.addEventListener('click', () => {
-        dialog.modal(createContent(table.DataTable()), {
-            title: template.dataset.title,
-            maxWidth: '800px'
+    /**
+     * Opens the dialog to select the visible columns if the user clicks the columns button.
+     */
+    function initializeColumnsDialog() {
+        const button = document.getElementById('metrics-columns-button');
+        if (!button) {
+            return;
+        }
+        button.addEventListener('click', () => {
+            dialog.modal(createContent(table.DataTable()), {
+                title: getTemplate().dataset.title,
+                maxWidth: '800px'
+            });
         });
-    });
+    }
+
+    function getTemplate() {
+        return document.getElementById('metrics-columns-template');
+    }
+
+    initializeFilesFilter();
+    initializeColumnsDialog();
 });

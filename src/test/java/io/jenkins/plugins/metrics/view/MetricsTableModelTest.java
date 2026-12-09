@@ -116,12 +116,62 @@ class MetricsTableModelTest {
     }
 
     @Test
-    void shouldSaveStateWithFixedKey() {
+    void shouldSaveStateWithFixedKeyAndUseOptimalPageLength() {
         var configuration = createModel().getTableConfiguration();
 
         assertThat(configuration.isUseButtons()).isFalse();
         assertThat(configuration.isUseStateSave()).isTrue();
+        assertThat(configuration.isUseOptimalPageLength()).isTrue();
         assertThat(configuration.getConfiguration()).contains("\"stateSaveKey\":\"metrics-aggregation-files\"");
+    }
+
+    @Test
+    void shouldCountFilesOfFilters() {
+        var tree = createTree();
+        var withoutWarnings = new FileNode("C.java", "C.java");
+        withoutWarnings.addValue(new Value(Metric.WARNINGS, 0));
+        withoutWarnings.addValue(new Value(Metric.AUTHORS, 2));
+        tree.getChildren().getLast().addChild(withoutWarnings);
+
+        var model = new MetricsTableModel(ID, tree, List.of(), Locale.ENGLISH);
+
+        assertThat(model.getFileFilters())
+                .extracting(FileFilter::getId)
+                .containsExactly(
+                        MetricsTableModel.ALL_FILES_FILTER,
+                        MetricsTableModel.SOURCE_FILES_FILTER,
+                        MetricsTableModel.WARNINGS_FILTER);
+        assertThat(model.getFileFilters())
+                .extracting(FileFilter::getLabel)
+                .containsExactly(
+                        Messages.Filter_AllFiles(), Messages.Filter_SourceFiles(), Messages.Filter_FilesWithWarnings());
+        assertThat(model.getFileFilters()).extracting(FileFilter::getCount).containsExactly(3L, 1L, 1L);
+        assertThat(model.getDefaultFileFilter()).isEqualTo(MetricsTableModel.SOURCE_FILES_FILTER);
+    }
+
+    @Test
+    void shouldShowAllFilesByDefaultIfThereAreNoSourceFiles() {
+        var tree = new ModuleNode("project");
+        var file = new FileNode("B.java", "B.java");
+        file.addValue(new Value(Metric.ERRORS, 1));
+        tree.addChild(file);
+
+        var model = new MetricsTableModel(ID, tree, List.of(), Locale.ENGLISH);
+
+        assertThat(model.getFileFilters()).extracting(FileFilter::getCount).containsExactly(1L, 0L, 1L);
+        assertThat(model.getDefaultFileFilter()).isEqualTo(MetricsTableModel.ALL_FILES_FILTER);
+    }
+
+    @Test
+    void shouldMarkSourceFilesAndFilesWithWarnings() {
+        var model = createModel();
+
+        assertThat(getRow(model, 0))
+                .containsEntry(MetricsTableModel.SOURCE_FILE, true)
+                .containsEntry(MetricsTableModel.WITH_WARNINGS, false);
+        assertThat(getRow(model, 1))
+                .containsEntry(MetricsTableModel.SOURCE_FILE, false)
+                .containsEntry(MetricsTableModel.WITH_WARNINGS, true);
     }
 
     @Test
