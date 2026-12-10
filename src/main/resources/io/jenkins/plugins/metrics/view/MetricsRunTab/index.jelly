@@ -5,32 +5,23 @@
 
   <j:set var="model" value="${it.getTableModel('metrics-files')}"/>
 
-  <l:userExperimentalFlag var="newBuildPage" flagClassName="jenkins.model.experimentalflags.NewBuildPageUserExperimentalFlag" />
-  <j:choose>
-    <j:when test="${newBuildPage}">
-      <l:run-subpage>
-        <l:app-bar title="${it.displayName}">
-          <st:include page="toolbar.jelly"/>
-        </l:app-bar>
+  <l:run-subpage>
+    <l:app-bar title="${it.displayName}">
+      <st:include page="toolbar.jelly"/>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value=""/>
+      <st:include page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content">
         <l:card title="${%Files}">
           <dt:table model="${model}"/>
         </l:card>
-        <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
-      </l:run-subpage>
-    </j:when>
-    <j:otherwise>
-      <l:layout title="${it.displayName}">
-        <st:include it="${it.object}" page="sidepanel.jelly"/>
-        <l:main-panel>
-          <h1>${it.displayName}</h1>
-          <div class="jenkins-!-margin-bottom-2">
-            <st:include page="toolbar.jelly"/>
-          </div>
-          <dt:table model="${model}"/>
-          <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
-        </l:main-panel>
-      </l:layout>
-    </j:otherwise>
-  </j:choose>
+      </div>
+    </div>
+
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
+  </l:run-subpage>
 
 </j:jelly>

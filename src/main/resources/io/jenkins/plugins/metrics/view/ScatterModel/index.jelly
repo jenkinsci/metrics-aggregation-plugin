@@ -1,0 +1,57 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <st:adjunct includes="io.jenkins.plugins.echarts"/>
+
+    <l:app-bar title="${it.tab.displayName}">
+      <div class="insights-scatter-controls">
+        <div class="insights-scatter-controls__item">
+          <span>${%x-title}:</span>
+          <div class="jenkins-select">
+            <select id="scatter-x-metric" class="jenkins-select__input"/>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item">
+          <span>${%y-title}:</span>
+          <div class="jenkins-select">
+            <select id="scatter-y-metric" class="jenkins-select__input"/>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%aggregation-tooltip}">
+          <span>${%aggregation-title}:</span>
+          <div class="jenkins-select">
+            <select id="scatter-aggregation" class="jenkins-select__input">
+              <j:forEach var="aggregation" items="${it.aggregations.entrySet()}">
+                <option value="${aggregation.key}">${aggregation.value}</option>
+              </j:forEach>
+            </select>
+          </div>
+        </div>
+        <div class="insights-scatter-controls__item" tooltip="${%size-tooltip}">
+          <span>${%size-title}:</span>
+          <div class="jenkins-select">
+            <select id="scatter-size-metric" class="jenkins-select__input" data-constant-label="${%size-constant}"/>
+          </div>
+        </div>
+      </div>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value="scatter"/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content">
+        <l:card title="${it.displayName}">
+          <div id="insights-scatter" class="insights-scatter" data-empty-label="${%empty}"/>
+        </l:card>
+      </div>
+    </div>
+
+    <st:bind var="insightsScatterProxy" value="${it}"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.ScatterModel.scatter-model"/>
+  </l:run-subpage>
+
+</j:jelly>

@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -48,21 +47,6 @@ public class MetricsTableModel extends TableModel {
     /** The key to store the state of the table in the browser. */
     static final String STATE_KEY = "metrics-aggregation-files";
 
-    /** The metrics that are visible by default, all other metrics need to be selected by the user. */
-    static final Set<Metric> DEFAULT_METRICS = EnumSet.of(
-            Metric.LINE,
-            Metric.BRANCH,
-            Metric.MUTATION,
-            Metric.LOC,
-            Metric.CYCLOMATIC_COMPLEXITY,
-            Metric.WARNINGS,
-            Metric.ERRORS,
-            Metric.AUTHORS,
-            Metric.COMMITS,
-            Metric.CODE_CHURN);
-
-    private static final Set<MetricValueType> SOFTWARE_METRICS =
-            EnumSet.of(MetricValueType.METRIC, MetricValueType.METHOD_METRIC, MetricValueType.CLASS_METRIC);
     private static final Set<Metric> WARNING_METRICS =
             EnumSet.of(Metric.WARNINGS, Metric.ERRORS, Metric.BUGS, Metric.DUPLICATIONS, Metric.VULNERABILITIES);
     private static final String SLASH = "/";
@@ -127,67 +111,11 @@ public class MetricsTableModel extends TableModel {
      * @return the groups of columns, empty groups are skipped
      */
     public List<ColumnGroup> getColumnGroups() {
-        var metrics = getMetrics();
-
         List<ColumnGroup> groups = new ArrayList<>();
-        addGroup(
-                groups,
-                "file",
-                Messages.Group_File(),
-                List.of(new ColumnOption(FOLDER, Messages.Column_Folder(), true)));
-        addGroup(
-                groups,
-                "coverage",
-                Messages.Group_Coverage(),
-                createOptions(metrics, metric -> metric.getType() == MetricValueType.COVERAGE));
-        addGroup(
-                groups,
-                "software-metrics",
-                Messages.Group_SoftwareMetrics(),
-                createOptions(metrics, metric -> SOFTWARE_METRICS.contains(metric.getType())));
-        for (MetricsProvider provider : providers) {
-            addGroup(
-                    groups,
-                    "provider-" + provider.getId(),
-                    provider.getDisplayName(),
-                    createOptions(
-                            metrics,
-                            metric -> isFileMetric(metric)
-                                    && provider.getProvidedMetrics().contains(metric)));
-        }
-        addGroup(
-                groups,
-                "other",
-                Messages.Group_Other(),
-                createOptions(metrics, metric -> isFileMetric(metric) && hasNoProvider(metric)));
+        groups.add(new ColumnGroup(
+                "file", Messages.Group_File(), List.of(new ColumnOption(FOLDER, Messages.Column_Folder(), true))));
+        groups.addAll(new MetricGroups(getMetrics(), providers).getGroups());
         return groups;
-    }
-
-    private void addGroup(
-            final List<ColumnGroup> groups,
-            final String groupId,
-            final String displayName,
-            final List<ColumnOption> options) {
-        if (!options.isEmpty()) {
-            groups.add(new ColumnGroup(groupId, displayName, options));
-        }
-    }
-
-    private List<ColumnOption> createOptions(final NavigableSet<Metric> metrics, final Predicate<Metric> filter) {
-        return metrics.stream()
-                .filter(filter)
-                .map(metric ->
-                        new ColumnOption(metric.name(), metric.getDisplayName(), DEFAULT_METRICS.contains(metric)))
-                .toList();
-    }
-
-    private boolean isFileMetric(final Metric metric) {
-        return metric.getType() == MetricValueType.FILE_METRIC;
-    }
-
-    private boolean hasNoProvider(final Metric metric) {
-        return providers.stream()
-                .noneMatch(provider -> provider.getProvidedMetrics().contains(metric));
     }
 
     /**
@@ -225,8 +153,8 @@ public class MetricsTableModel extends TableModel {
 
     private boolean isSourceFile(final FileNode file) {
         return file.getMetrics().stream()
-                .anyMatch(metric ->
-                        metric.getType() == MetricValueType.COVERAGE || SOFTWARE_METRICS.contains(metric.getType()));
+                .anyMatch(metric -> metric.getType() == MetricValueType.COVERAGE
+                        || MetricGroups.SOFTWARE_METRICS.contains(metric.getType()));
     }
 
     private boolean hasWarnings(final FileNode file) {
@@ -262,7 +190,7 @@ public class MetricsTableModel extends TableModel {
                     .withDetailedCell()
                     .withType(ColumnType.NUMBER)
                     .withHeaderClass(ColumnCss.NUMBER)
-                    .withVisible(DEFAULT_METRICS.contains(metric))
+                    .withVisible(MetricGroups.DEFAULT_METRICS.contains(metric))
                     .build());
         }
         return columns;
