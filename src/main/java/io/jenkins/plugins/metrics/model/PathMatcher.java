@@ -89,9 +89,7 @@ class PathMatcher {
             log.logError("Path '%s' matches several files, keeping the path: %s", path, files);
             return path;
         }
-        var match = files.first();
-        log.logInfo("Mapping path '%s' to '%s'", path, match);
-        return match;
+        return files.first();
     }
 
     private boolean isReportedByOtherProvider(final int provider, final String path) {

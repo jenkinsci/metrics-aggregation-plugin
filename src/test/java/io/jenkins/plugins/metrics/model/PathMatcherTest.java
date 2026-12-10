@@ -24,8 +24,6 @@ class PathMatcherTest {
 
         assertThat(matcher.match(0, SOURCE_ROOT_PATH, log)).isEqualTo(WORKSPACE_PATH);
         assertThat(matcher.match(1, WORKSPACE_PATH, log)).isEqualTo(WORKSPACE_PATH);
-        assertThat(log.getInfoMessages())
-                .containsExactly("Mapping path '" + SOURCE_ROOT_PATH + "' to '" + WORKSPACE_PATH + "'");
         assertThat(log.getErrorMessages()).isEmpty();
     }
 

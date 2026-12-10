@@ -9,6 +9,7 @@ import edu.hm.hafner.util.TreeString;
 import edu.hm.hafner.util.VisibleForTesting;
 import hudson.model.Run;
 import io.jenkins.plugins.util.JenkinsFacade;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
@@ -30,6 +31,7 @@ import org.apache.commons.lang3.StringUtils;
  */
 public class MetricsAggregator {
     private static final String SLASH = "/";
+    private static final int MAX_MAPPINGS = 20;
 
     private final PathNormalizer normalizer = new PathNormalizer();
     private final JenkinsFacade jenkins;
@@ -63,23 +65,17 @@ public class MetricsAggregator {
      * @return the aggregated tree
      */
     public ModuleNode aggregate(final Run<?, ?> run, final FilteredLog log) {
-        var trees = getProviders().stream()
-                .map(provider -> createTree(provider, run, log))
+        var providers = getProviders();
+        var trees = providers.stream()
+                .map(provider -> provider.createTree(run, log))
                 .toList();
-        return aggregate(run.getParent().getDisplayName(), trees, log);
-    }
-
-    private Node createTree(final MetricsProvider provider, final Run<?, ?> run, final FilteredLog log) {
-        var tree = provider.createTree(run, log);
-        log.logInfo(
-                "-> %s: %d files",
-                provider.getDisplayName(), tree.getAllFileNodes().size());
-        return tree;
+        var names = providers.stream().map(MetricsProvider::getDisplayName).toList();
+        return aggregate(run.getParent().getDisplayName(), names, trees, log);
     }
 
     /**
      * Aggregates the specified trees into a single tree. The files of the trees are matched by their normalized
-     * relative paths.
+     * relative paths. The names of the trees are used to identify the trees in the log messages.
      *
      * @param name the name of the aggregated tree
      * @param trees the trees to aggregate
@@ -87,6 +83,11 @@ public class MetricsAggregator {
      * @return the aggregated tree
      */
     public ModuleNode aggregate(final String name, final List<? extends Node> trees, final FilteredLog log) {
+        return aggregate(name, trees.stream().map(Node::getName).toList(), trees, log);
+    }
+
+    private ModuleNode aggregate(
+            final String name, final List<String> names, final List<? extends Node> trees, final FilteredLog log) {
         var normalizedTrees = trees.stream()
                 .map(tree -> tree.getAllFileNodes().stream()
                         .map(this::createNormalizedCopy)
@@ -99,11 +100,17 @@ public class MetricsAggregator {
         Map<String, FileNode> files = new TreeMap<>();
         for (int provider = 0; provider < normalizedTrees.size(); provider++) {
             Map<String, FileNode> filesOfProvider = new TreeMap<>();
+            List<String> mappings = new ArrayList<>();
             for (FileNode file : normalizedTrees.get(provider)) {
-                var path = matcher.match(provider, file.getRelativePath(), log);
+                var original = file.getRelativePath();
+                var path = matcher.match(provider, original, log);
+                if (!path.equals(original)) {
+                    mappings.add("   " + original + " -> " + path);
+                }
                 file.setRelativePath(TreeString.valueOf(path));
                 filesOfProvider.merge(path, file, (existing, added) -> mergeSameProvider(existing, added, log));
             }
+            logProvider(names.get(provider), normalizedTrees.get(provider).size(), mappings, log);
             filesOfProvider.forEach(
                     (path, file) -> files.merge(path, file, (existing, added) -> merge(existing, added, log)));
         }
@@ -111,7 +118,21 @@ public class MetricsAggregator {
         var root = new ModuleNode(name);
         files.forEach(
                 (path, file) -> root.findOrCreatePackageNode(getFolder(path)).addChild(file));
+        log.logInfo("Aggregated %d files of %d providers", files.size(), trees.size());
         return root;
+    }
+
+    // Logs a summary for each provider, the mapped paths are limited so that the log stays readable
+    private void logProvider(final String name, final int size, final List<String> mappings, final FilteredLog log) {
+        if (mappings.isEmpty()) {
+            log.logInfo("-> %s: %d files", name, size);
+            return;
+        }
+        log.logInfo("-> %s: %d files, mapped %d paths to the paths of other providers:", name, size, mappings.size());
+        mappings.stream().sorted().limit(MAX_MAPPINGS).forEach(log::logInfo);
+        if (mappings.size() > MAX_MAPPINGS) {
+            log.logInfo("   ... and %d more", mappings.size() - MAX_MAPPINGS);
+        }
     }
 
     private FileNode createNormalizedCopy(final FileNode file) {

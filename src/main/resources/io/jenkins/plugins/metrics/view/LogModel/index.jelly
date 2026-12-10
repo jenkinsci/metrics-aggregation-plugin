@@ -1,0 +1,37 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <l:app-bar title="${it.tab.displayName}"/>
+
+    <div class="insights-body">
+      <j:set var="active" value="log"/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content insights-log-cards">
+        <j:if test="${it.hasErrors()}">
+          <l:card title="${%Error Messages}">
+            <pre id="insights-errors" class="insights-log">
+              <j:forEach var="message" items="${it.errorMessages}">
+                <div>${message}</div>
+              </j:forEach>
+            </pre>
+          </l:card>
+        </j:if>
+
+        <l:card title="${%Information Messages}">
+          <pre id="insights-info" class="insights-log">
+            <j:forEach var="message" items="${it.infoMessages}">
+              <div>${message}</div>
+            </j:forEach>
+          </pre>
+        </l:card>
+      </div>
+    </div>
+
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.LogModel.log-model"/>
+  </l:run-subpage>
+
+</j:jelly>

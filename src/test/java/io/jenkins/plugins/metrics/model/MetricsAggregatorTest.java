@@ -218,7 +218,11 @@ class MetricsAggregatorTest {
                 .satisfies(file -> assertThat(file.getValue(Metric.WARNINGS)).contains(new Value(Metric.WARNINGS, 3)));
         assertThat(aggregated.getValue(Metric.LINE)).isEqualTo(coverage.getValue(Metric.LINE));
         assertThat(log.getInfoMessages())
-                .contains("Mapping path 'edu/hm/hafner/util/PathUtil.java' to '" + WORKSPACE_FOLDER + "PathUtil.java'");
+                .contains(
+                        "-> " + coverage.getName() + ": 10 files, mapped 10 paths to the paths of other providers:",
+                        "   edu/hm/hafner/util/PathUtil.java -> " + WORKSPACE_FOLDER + "PathUtil.java",
+                        "-> tree: 1 files",
+                        "Aggregated 10 files of 3 providers");
         assertThat(log.getErrorMessages()).isEmpty();
     }
 
@@ -265,6 +269,26 @@ class MetricsAggregatorTest {
                         "File '" + PATH
                                 + "' is reported several times by the same provider (e.g., in different modules), "
                                 + "merging the values");
+    }
+
+    @Test
+    void shouldLimitLoggedPathMappings() {
+        var log = createLog();
+
+        var coverage = new ModuleNode("coverage");
+        var warnings = new ModuleNode("warnings");
+        for (int i = 0; i < 25; i++) {
+            coverage.addChild(createFile("edu/hm/F" + i + ".java", new Value(Metric.LOC, 1)));
+            warnings.addChild(createFile("src/edu/hm/F" + i + ".java", new Value(Metric.WARNINGS, 1)));
+        }
+
+        new MetricsAggregator().aggregate(PROJECT, List.of(coverage, warnings), log);
+
+        assertThat(log.getInfoMessages())
+                .hasSize(1 + 20 + 1 + 1 + 1)
+                .startsWith("-> coverage: 25 files, mapped 25 paths to the paths of other providers:")
+                .contains("   ... and 5 more", "-> warnings: 25 files", "Aggregated 25 files of 2 providers");
+        assertThat(log.getErrorMessages()).isEmpty();
     }
 
     private ModuleNode readJacocoReport(final String name) {

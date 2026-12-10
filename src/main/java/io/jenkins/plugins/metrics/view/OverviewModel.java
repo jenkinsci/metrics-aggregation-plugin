@@ -41,6 +41,7 @@ public class OverviewModel implements ModelObject {
     private final Node tree;
     private final List<MetricsProvider> providers;
     private final Locale locale;
+    private final int errorCount;
 
     /**
      * Creates a new {@link OverviewModel}.
@@ -48,16 +49,23 @@ public class OverviewModel implements ModelObject {
      * @param tab the insights tab that owns this model
      * @param tree the aggregated tree of metrics
      * @param providers the providers of the metrics
+     * @param errorCount the number of errors that have been recorded while aggregating the metrics
      */
-    OverviewModel(final MetricsRunTab tab, final Node tree, final List<MetricsProvider> providers) {
-        this(tab, tree, providers, Functions.getCurrentLocale());
+    OverviewModel(
+            final MetricsRunTab tab, final Node tree, final List<MetricsProvider> providers, final int errorCount) {
+        this(tab, tree, providers, errorCount, Functions.getCurrentLocale());
     }
 
     OverviewModel(
-            final MetricsRunTab tab, final Node tree, final List<MetricsProvider> providers, final Locale locale) {
+            final MetricsRunTab tab,
+            final Node tree,
+            final List<MetricsProvider> providers,
+            final int errorCount,
+            final Locale locale) {
         this.tab = tab;
         this.tree = tree;
         this.providers = List.copyOf(providers);
+        this.errorCount = errorCount;
         this.locale = locale;
     }
 
@@ -72,6 +80,16 @@ public class OverviewModel implements ModelObject {
 
     public MetricsRunTab getTab() {
         return tab;
+    }
+
+    /**
+     * Returns the number of errors that have been recorded while aggregating the metrics. If there are errors, the
+     * overview shows a link to the log messages.
+     *
+     * @return the number of errors
+     */
+    public int getErrorCount() {
+        return errorCount;
     }
 
     /**
