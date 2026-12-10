@@ -62,9 +62,9 @@ public class MetricsAggregator {
      *
      * @param run the build to aggregate the metrics for
      * @param log the logger for messages and errors
-     * @return the aggregated tree
+     * @return the aggregated tree and the values of its folders
      */
-    public ModuleNode aggregate(final Run<?, ?> run, final FilteredLog log) {
+    public Aggregation aggregate(final Run<?, ?> run, final FilteredLog log) {
         var providers = getProviders();
         List<FilteredLog> logs = new ArrayList<>();
         List<Node> trees = new ArrayList<>();
@@ -74,7 +74,16 @@ public class MetricsAggregator {
             logs.add(providerLog);
         }
         var names = providers.stream().map(MetricsProvider::getDisplayName).toList();
-        return aggregate(run.getParent().getDisplayName(), names, trees, logs, log);
+        List<Map<String, String>> paths = new ArrayList<>();
+        var tree = aggregate(run.getParent().getDisplayName(), names, trees, logs, paths, log);
+
+        var folderValues = new FolderValues();
+        for (int provider = 0; provider < providers.size(); provider++) {
+            folderValues =
+                    folderValues.merge(providers.get(provider).createFolderValues(run, paths.get(provider), log));
+        }
+        folderValues.getValues(FolderValues.ROOT).forEach(tree::replaceValue);
+        return new Aggregation(tree, folderValues);
     }
 
     /**
@@ -92,6 +101,7 @@ public class MetricsAggregator {
                 trees.stream().map(Node::getName).toList(),
                 trees,
                 trees.stream().map(tree -> new FilteredLog(StringUtils.EMPTY)).toList(),
+                new ArrayList<>(),
                 log);
     }
 
@@ -100,6 +110,7 @@ public class MetricsAggregator {
             final List<String> names,
             final List<? extends Node> trees,
             final List<FilteredLog> providerLogs,
+            final List<Map<String, String>> paths,
             final FilteredLog log) {
         var normalizedTrees = trees.stream()
                 .map(tree -> tree.getAllFileNodes().stream()
@@ -118,6 +129,7 @@ public class MetricsAggregator {
             var prefix = PathPrefix.find(mappings);
             int prefixed = 0;
             Map<String, FileNode> filesOfProvider = new TreeMap<>();
+            Map<String, String> pathsOfProvider = new TreeMap<>();
             for (FileNode file : filesOfTree) {
                 var original = file.getRelativePath();
                 var path = mappings.getOrDefault(original, original);
@@ -127,6 +139,7 @@ public class MetricsAggregator {
                     path = prefix.get() + original;
                     prefixed++;
                 }
+                pathsOfProvider.put(original, path);
                 file.setRelativePath(TreeString.valueOf(path));
                 filesOfProvider.merge(path, file, (existing, added) -> mergeSameProvider(existing, added, log));
             }
@@ -136,12 +149,12 @@ public class MetricsAggregator {
                 logProvider(names.get(provider), filesOfTree.size(), mappings, log);
             }
             logProviderMessages(providerLogs.get(provider), log);
+            paths.add(pathsOfProvider);
             filesOfProvider.forEach(
                     (path, file) -> files.merge(path, file, (existing, added) -> merge(existing, added, log)));
         }
 
         var root = new ModuleNode(name);
-        trees.forEach(tree -> tree.getValues().forEach(root::replaceValue));
         files.forEach(
                 (path, file) -> root.findOrCreatePackageNode(getFolder(path)).addChild(file));
         log.logInfo("Aggregated %d files of %d providers", files.size(), trees.size());

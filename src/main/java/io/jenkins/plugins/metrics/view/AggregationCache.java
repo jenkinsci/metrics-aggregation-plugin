@@ -3,6 +3,7 @@ package io.jenkins.plugins.metrics.view;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
 import java.lang.ref.SoftReference;
 import java.util.Collections;
@@ -51,19 +52,20 @@ final class AggregationCache {
 
     private static AggregationResult aggregate(final Run<?, ?> run, final MetricsAggregator aggregator) {
         var log = new FilteredLog("Errors while aggregating the metrics of " + run.getFullDisplayName() + ":");
-        var tree = aggregator.aggregate(run, log);
+        var aggregation = aggregator.aggregate(run, log);
         if (LOGGER.isLoggable(Level.FINE)) {
             log.getInfoMessages().forEach(LOGGER::fine);
         }
         log.getErrorMessages().forEach(LOGGER::warning);
-        return new AggregationResult(tree, log);
+        return new AggregationResult(aggregation.tree(), aggregation.folderValues(), log);
     }
 
     /**
      * The aggregated tree and the log of the aggregation.
      *
      * @param tree the aggregated tree
+     * @param folderValues the values of the folders that are not the aggregation of the values of their files
      * @param log the log of the aggregation
      */
-    record AggregationResult(ModuleNode tree, FilteredLog log) {}
+    record AggregationResult(ModuleNode tree, FolderValues folderValues, FilteredLog log) {}
 }

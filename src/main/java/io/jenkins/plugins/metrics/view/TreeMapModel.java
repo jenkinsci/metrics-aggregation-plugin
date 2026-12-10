@@ -11,6 +11,7 @@ import edu.hm.hafner.coverage.Value;
 import hudson.Functions;
 import hudson.model.ModelObject;
 import hudson.model.Run;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -39,6 +40,7 @@ public class TreeMapModel implements ModelObject {
 
     private final MetricsRunTab tab;
     private final Node tree;
+    private final FolderValues folderValues;
     private final List<MetricsProvider> providers;
     private final Locale locale;
 
@@ -47,15 +49,26 @@ public class TreeMapModel implements ModelObject {
      *
      * @param tab the insights tab that owns this model
      * @param tree the aggregated tree of metrics
+     * @param folderValues the values of the folders that are not the aggregation of the values of their files
      * @param providers the providers of the metrics
      */
-    TreeMapModel(final MetricsRunTab tab, final Node tree, final List<MetricsProvider> providers) {
-        this(tab, tree, providers, Functions.getCurrentLocale());
+    TreeMapModel(
+            final MetricsRunTab tab,
+            final Node tree,
+            final FolderValues folderValues,
+            final List<MetricsProvider> providers) {
+        this(tab, tree, folderValues, providers, Functions.getCurrentLocale());
     }
 
-    TreeMapModel(final MetricsRunTab tab, final Node tree, final List<MetricsProvider> providers, final Locale locale) {
+    TreeMapModel(
+            final MetricsRunTab tab,
+            final Node tree,
+            final FolderValues folderValues,
+            final List<MetricsProvider> providers,
+            final Locale locale) {
         this.tab = tab;
         this.tree = tree;
+        this.folderValues = folderValues;
         this.providers = List.copyOf(providers);
         this.locale = locale;
     }
@@ -173,10 +186,10 @@ public class TreeMapModel implements ModelObject {
         var root = new TreeMapNode(
                 tab.getRun().getFullDisplayName(),
                 StringUtils.EMPTY,
-                getValue(folders, metric, metricAggregation)
+                getFolderValue(FolderValues.ROOT, folders, metric, metricAggregation)
                         .map(ScatterModel::asDisplayValue)
                         .orElse(0.0),
-                getValue(folders, metric, metricAggregation)
+                getFolderValue(FolderValues.ROOT, folders, metric, metricAggregation)
                         .map(value -> value.asText(locale))
                         .orElse("-"),
                 sumSizes(children),
@@ -254,6 +267,7 @@ public class TreeMapModel implements ModelObject {
         }
         var name = String.join(SLASH, folders);
         var path = parentPath.isEmpty() ? name : parentPath + SLASH + name;
+        var folderValue = getFolderValue(path, current, metric, aggregation).orElse(value.get());
         List<TreeMapNode> children = new ArrayList<>();
         for (Node child : current.getChildren()) {
             toTreeMapNode(child, metric, aggregation, sizeMetric, path).ifPresent(children::add);
@@ -261,11 +275,23 @@ public class TreeMapModel implements ModelObject {
         return Optional.of(new TreeMapNode(
                 name,
                 path,
-                ScatterModel.asDisplayValue(value.get()),
-                value.get().asText(locale),
+                ScatterModel.asDisplayValue(folderValue),
+                folderValue.asText(locale),
                 sumSizes(children),
                 StringUtils.EMPTY,
                 children));
+    }
+
+    // The overall value of some metrics is not the aggregation of the values of the files, e.g., the distinct authors
+    private Optional<Value> getFolderValue(
+            final String path, final Node node, final Metric metric, final MetricAggregation aggregation) {
+        if (aggregation == MetricAggregation.OVERALL) {
+            var value = folderValues.getValue(path, metric);
+            if (value.isPresent()) {
+                return value;
+            }
+        }
+        return getValue(node, metric, aggregation);
     }
 
     private Optional<Value> getValue(final Node node, final Metric metric, final MetricAggregation aggregation) {

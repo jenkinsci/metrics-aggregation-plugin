@@ -12,7 +12,9 @@ import io.jenkins.plugins.forensics.miner.CommitDiffItem;
 import io.jenkins.plugins.forensics.miner.FileStatistics;
 import io.jenkins.plugins.forensics.miner.ForensicsBuildAction;
 import io.jenkins.plugins.forensics.miner.RepositoryStatistics;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,24 +38,39 @@ class ForensicsMetricsProviderTest {
         var tree = new ForensicsMetricsProvider().createTree(createRun(), createLog());
 
         assertThat(tree.getAllFileNodes()).isEmpty();
-        assertThat(tree.getValues()).isEmpty();
     }
 
     @Test
-    void shouldCountDistinctAuthorsAndCommitsOfProject() {
+    void shouldCountDistinctAuthorsAndCommitsOfProjectAndFolders() {
         var first = new CommitDiffItem("1", "alice", 0);
         var second = new CommitDiffItem("2", "bob", 0);
         var third = new CommitDiffItem("3", "alice", 0);
-        var a = createStatistics("A.java", 2, 2, 0, first, second);
-        var b = createStatistics("B.java", 2, 3, 0, first, second, third);
+        var a = createStatistics("src/A.java", 2, 2, 0, first, second);
+        var b = createStatistics("src/B.java", 1, 1, 0, first);
         var c = createStatistics("C.java", 1, 1, 0, third);
-        var run = createRun(createAction(a, b), createAction(c));
+        var unknown = createStatistics("Unknown.java", 1, 1, 0, new CommitDiffItem("4", "carol", 0));
+        var run = createRun(createAction(a, b), createAction(c, unknown));
+        var paths = Map.of(
+                "src/A.java", "module/src/A.java",
+                "src/B.java", "module/src/B.java",
+                "C.java", "module/C.java");
 
-        var tree = new ForensicsMetricsProvider().createTree(run, createLog());
+        var values = new ForensicsMetricsProvider().createFolderValues(run, paths, createLog());
 
-        assertThat(tree.getValues())
+        assertThat(values.getValues(FolderValues.ROOT))
                 .containsExactlyInAnyOrder(new Value(Metric.AUTHORS, 2), new Value(Metric.COMMITS, 3));
-        assertThat(tree.getValue(Metric.COMMITS)).contains(new Value(Metric.COMMITS, 3));
+        assertThat(values.getValues("module"))
+                .containsExactlyInAnyOrder(new Value(Metric.AUTHORS, 2), new Value(Metric.COMMITS, 3));
+        assertThat(values.getValues("module/src"))
+                .containsExactlyInAnyOrder(new Value(Metric.AUTHORS, 2), new Value(Metric.COMMITS, 2));
+        assertThat(values.getValues("module/src/A.java")).isEmpty();
+    }
+
+    @Test
+    void shouldCreateNoFolderValuesWithoutResults() {
+        var values = new ForensicsMetricsProvider().createFolderValues(createRun(), Map.of(), createLog());
+
+        assertThat(values.isEmpty()).isTrue();
     }
 
     @Test

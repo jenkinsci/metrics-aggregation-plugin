@@ -11,9 +11,11 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Value;
 import hudson.model.Run;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -35,8 +37,10 @@ class TreeMapModelTest {
 
         assertThat(model.getDisplayName()).isEqualTo(Messages.TreeMap_displayName());
         assertThat(model.getMetrics())
-                .containsExactly(Metric.LINE, Metric.LOC, Metric.CYCLOMATIC_COMPLEXITY, Metric.WARNINGS);
-        assertThat(model.getSizeMetrics()).containsExactly(Metric.LOC, Metric.CYCLOMATIC_COMPLEXITY, Metric.WARNINGS);
+                .containsExactly(
+                        Metric.LINE, Metric.LOC, Metric.CYCLOMATIC_COMPLEXITY, Metric.WARNINGS, Metric.AUTHORS);
+        assertThat(model.getSizeMetrics())
+                .containsExactly(Metric.LOC, Metric.CYCLOMATIC_COMPLEXITY, Metric.WARNINGS, Metric.AUTHORS);
         assertThat(model.getMetricGroups())
                 .extracting(ColumnGroup::getId)
                 .containsExactly("coverage", "software-metrics", "other");
@@ -96,10 +100,44 @@ class TreeMapModelTest {
         assertThat(maximum.get(METRIC_VALUE).asDouble()).isEqualTo(8.0);
     }
 
+    @Test
+    void shouldUseValuesOfFoldersThatAreNotTheSumOfTheirFiles() {
+        var folderValues = new FolderValues(Map.of(
+                FolderValues.ROOT,
+                List.of(new Value(Metric.AUTHORS, 3)),
+                "src/main",
+                List.of(new Value(Metric.AUTHORS, 2))));
+        var model = createModel(folderValues);
+
+        var root = parse(model.getTreeMap("AUTHORS", "OVERALL", ""));
+
+        assertThat(root.get(METRIC_VALUE).asDouble()).isEqualTo(3.0);
+        var src = root.get(CHILDREN).get(0);
+        assertThat(src.get(NAME).asString()).isEqualTo("src/main");
+        assertThat(src.get(METRIC_VALUE).asDouble()).isEqualTo(2.0);
+
+        var maximum = parse(model.getTreeMap("AUTHORS", "MAXIMUM", ""));
+        assertThat(maximum.get(METRIC_VALUE).asDouble()).isEqualTo(4.0);
+        assertThat(maximum.get(CHILDREN).get(0).get(METRIC_VALUE).asDouble()).isEqualTo(4.0);
+    }
+
+    @Test
+    void shouldSumValuesOfFoldersWithoutFolderValues() {
+        var root = parse(createModel().getTreeMap("AUTHORS", "OVERALL", ""));
+
+        assertThat(root.get(METRIC_VALUE).asDouble()).isEqualTo(6.0);
+        assertThat(root.get(CHILDREN).get(0).get(METRIC_VALUE).asDouble()).isEqualTo(6.0);
+    }
+
     private TreeMapModel createModel() {
+        return createModel(new FolderValues());
+    }
+
+    private TreeMapModel createModel(final FolderValues folderValues) {
         Run<?, ?> run = mock(Run.class);
         when(run.getFullDisplayName()).thenReturn("job #1");
-        return new TreeMapModel(new MetricsRunTab(run), createTree(), List.<MetricsProvider>of(), Locale.ENGLISH);
+        return new TreeMapModel(
+                new MetricsRunTab(run), createTree(), folderValues, List.<MetricsProvider>of(), Locale.ENGLISH);
     }
 
     private ModuleNode createTree() {
@@ -109,11 +147,16 @@ class TreeMapModelTest {
         first.addValue(
                 new CoverageBuilder(Metric.LINE).withCovered(3).withMissed(1).build());
         first.addValue(new Value(Metric.WARNINGS, 3));
+        first.addValue(new Value(Metric.AUTHORS, 4));
         var type = new ClassNode("A");
         first.addChild(type);
         addMethod(type, "a", 8);
         addMethod(type, "b", 4);
         root.findOrCreatePackageNode("src/main").addChild(first);
+
+        var third = new FileNode("B.java", "src/main/B.java");
+        third.addValue(new Value(Metric.AUTHORS, 2));
+        root.findOrCreatePackageNode("src/main").addChild(third);
 
         var second = new FileNode("pom.xml", "pom.xml");
         second.addValue(new Value(Metric.WARNINGS, 5));

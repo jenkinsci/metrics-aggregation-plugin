@@ -128,7 +128,8 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
      * @return the model of the tree map
      */
     public TreeMapModel getTreemap() {
-        return new TreeMapModel(this, getTree(), aggregator.getProviders());
+        var result = getResult();
+        return new TreeMapModel(this, result.tree(), result.folderValues(), aggregator.getProviders());
     }
 
     @Override

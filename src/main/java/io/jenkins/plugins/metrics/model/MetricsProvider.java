@@ -6,6 +6,7 @@ import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.ExtensionPoint;
 import hudson.model.Run;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,13 +41,30 @@ public abstract class MetricsProvider implements ExtensionPoint {
     /**
      * Creates a tree with the metrics of the specified build. The relative paths of the files in this tree must be
      * relative to the workspace of the build so that the files of the different providers can be matched (see
-     * {@link PathNormalizer}). The name of each file must be the file name of its relative path. Values that are
-     * stored in the root of the tree are the values of the whole project: use them for metrics where the value of the
-     * project is not the aggregation of the values of the files (e.g., the number of distinct authors).
+     * {@link PathNormalizer}). The name of each file must be the file name of its relative path. Values of the project
+     * and of the folders that are not the aggregation of the values of the files are provided by
+     * {@link #createFolderValues(Run, Map, FilteredLog)}.
      *
      * @param run the build to get the metrics for
      * @param log the logger for messages and errors
      * @return the root of the tree, or an empty {@link ModuleNode} if the build has no results for this provider
      */
     public abstract Node createTree(Run<?, ?> run, FilteredLog log);
+
+    /**
+     * Creates the values of the project and of its folders for metrics where the value of a folder is not the
+     * aggregation of the values of its files, e.g., the number of distinct authors. This method is called after the
+     * files of all providers have been aggregated, so the folders are those of the aggregated tree. By default, a
+     * provider has no such values.
+     *
+     * @param run the build to get the metrics for
+     * @param paths the relative paths of the files of the tree of {@link #createTree(Run, FilteredLog)}
+     *         (normalized by {@link PathNormalizer}) mapped to their paths in the aggregated tree
+     * @param log the logger for messages and errors
+     * @return the values of the folders, the project is the folder {@link FolderValues#ROOT}
+     */
+    public FolderValues createFolderValues(
+            final Run<?, ?> run, final Map<String, String> paths, final FilteredLog log) {
+        return new FolderValues();
+    }
 }
