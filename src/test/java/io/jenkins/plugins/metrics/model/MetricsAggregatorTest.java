@@ -9,12 +9,18 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
+import edu.hm.hafner.coverage.parser.JacocoParser;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.TreeString;
 import hudson.model.Job;
 import hudson.model.Run;
 import io.jenkins.plugins.util.JenkinsFacade;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +34,19 @@ class MetricsAggregatorTest {
     private static final String PATH = "src/main/java/edu/hm/hafner/A.java";
     private static final String FILE_NAME = "A.java";
     private static final String ERRORS_TITLE = "Errors";
+    private static final String JACOCO_REPORT = "jacoco-codingstyle.xml";
+    private static final String WORKSPACE_FOLDER = "src/main/java/edu/hm/hafner/util/";
+    private static final List<String> JACOCO_FILES = List.of(
+            "TreeStringBuilder.java",
+            "NoSuchElementException.java",
+            "Ensure.java",
+            "TreeString.java",
+            "VisibleForTesting.java",
+            "Generated.java",
+            "PrefixLogger.java",
+            "FilteredLog.java",
+            "StringContainsUtils.java",
+            "PathUtil.java");
 
     @Test
     void shouldCreateEmptyTreeWithoutTrees() {
@@ -167,6 +186,96 @@ class MetricsAggregatorTest {
         assertThat(log.getInfoMessages()).contains("-> Warnings: 1 files", "-> Forensics: 1 files");
     }
 
+    @Test
+    void shouldMapPathsOfJacocoReportToWorkspacePaths() {
+        var log = createLog();
+
+        var coverage = readJacocoReport("coverage");
+        var forensics = new ModuleNode("forensics");
+        for (String fileName : JACOCO_FILES) {
+            forensics.addChild(createFile(WORKSPACE_FOLDER + fileName, new Value(Metric.COMMITS, 2)));
+        }
+        var warnings = createTree(WORKSPACE_FOLDER + "PathUtil.java", new Value(Metric.WARNINGS, 3));
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(coverage, warnings, forensics), log);
+
+        assertThat(coverage.getAllFileNodes())
+                .extracting(FileNode::getRelativePath)
+                .as("JaCoCo paths are relative to the source folder")
+                .contains("edu/hm/hafner/util/PathUtil.java");
+        assertThat(aggregated.getAllFileNodes())
+                .hasSize(JACOCO_FILES.size())
+                .allSatisfy(file -> assertThat(file.getRelativePath()).startsWith(WORKSPACE_FOLDER))
+                .allSatisfy(file -> assertThat(file.getValue(Metric.COMMITS)).isPresent());
+        assertThat(aggregated.getAllFileNodes())
+                .as("annotations have no lines")
+                .filteredOn(file -> file.getValue(Metric.LINE).isEmpty())
+                .extracting(FileNode::getName)
+                .containsExactlyInAnyOrder("VisibleForTesting.java", "Generated.java");
+        assertThat(aggregated.getAllFileNodes())
+                .filteredOn(file -> file.getName().equals("PathUtil.java"))
+                .singleElement()
+                .satisfies(file -> assertThat(file.getValue(Metric.WARNINGS)).contains(new Value(Metric.WARNINGS, 3)));
+        assertThat(aggregated.getValue(Metric.LINE)).isEqualTo(coverage.getValue(Metric.LINE));
+        assertThat(log.getInfoMessages())
+                .contains("Mapping path 'edu/hm/hafner/util/PathUtil.java' to '" + WORKSPACE_FOLDER + "PathUtil.java'");
+        assertThat(log.getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldKeepPathsOfJacocoReportIfFileIsInSeveralModules() {
+        var log = createLog();
+
+        var coverage = readJacocoReport("coverage");
+        var warnings = new ModuleNode("warnings");
+        warnings.addChild(createFile("module-a/" + WORKSPACE_FOLDER + "Ensure.java", new Value(Metric.WARNINGS, 1)));
+        warnings.addChild(createFile("module-b/" + WORKSPACE_FOLDER + "Ensure.java", new Value(Metric.WARNINGS, 2)));
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(coverage, warnings), log);
+
+        assertThat(aggregated.getAllFileNodes())
+                .extracting(FileNode::getRelativePath)
+                .hasSize(JACOCO_FILES.size() + 2)
+                .contains("edu/hm/hafner/util/Ensure.java");
+        assertThat(log.getErrorMessages())
+                .containsExactly(
+                        ERRORS_TITLE,
+                        "Path 'edu/hm/hafner/util/Ensure.java' matches several files, keeping the path: [module-a/"
+                                + WORKSPACE_FOLDER + "Ensure.java, module-b/" + WORKSPACE_FOLDER + "Ensure.java]");
+    }
+
+    @Test
+    void shouldLogFilesThatAreReportedSeveralTimesBySameProvider() {
+        var log = createLog();
+
+        var provider = new ModuleNode("warnings");
+        provider.addChild(createFile(PATH, new Value(Metric.WARNINGS, 1)));
+        var otherModule = new ModuleNode("other");
+        otherModule.addChild(createFile("./" + PATH, new Value(Metric.WARNINGS, 2)));
+        provider.addChild(otherModule);
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(provider), log);
+
+        assertThat(aggregated.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file).hasRelativePath(PATH));
+        assertThat(log.getErrorMessages())
+                .containsExactly(
+                        ERRORS_TITLE,
+                        "File '" + PATH
+                                + "' is reported several times by the same provider (e.g., in different modules), "
+                                + "merging the values");
+    }
+
+    private ModuleNode readJacocoReport(final String name) {
+        try (var stream = MetricsAggregatorTest.class.getResourceAsStream(JACOCO_REPORT);
+                var reader = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
+            return new JacocoParser().parse(reader, name, new FilteredLog(ERRORS_TITLE));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
     private Run<?, ?> createRun() {
         var job = mock(Job.class);
         when(job.getDisplayName()).thenReturn(PROJECT);
@@ -185,12 +294,16 @@ class MetricsAggregatorTest {
 
     private ModuleNode createTree(final String path, final Value... values) {
         var root = new ModuleNode("tree");
+        root.addChild(createFile(path, values));
+        return root;
+    }
+
+    private FileNode createFile(final String path, final Value... values) {
         var file = new FileNode(new PathNormalizer().normalize(path).replaceAll(".*/", ""), path);
         for (Value value : values) {
             file.addValue(value);
         }
-        root.addChild(file);
-        return root;
+        return file;
     }
 
     private ModuleNode createCoverageTree(final String path) {

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -86,12 +87,25 @@ public class MetricsAggregator {
      * @return the aggregated tree
      */
     public ModuleNode aggregate(final String name, final List<? extends Node> trees, final FilteredLog log) {
+        var normalizedTrees = trees.stream()
+                .map(tree -> tree.getAllFileNodes().stream()
+                        .map(this::createNormalizedCopy)
+                        .toList())
+                .toList();
+        var matcher = new PathMatcher(normalizedTrees.stream()
+                .map(files -> files.stream().map(FileNode::getRelativePath).collect(Collectors.toSet()))
+                .toList());
+
         Map<String, FileNode> files = new TreeMap<>();
-        for (Node tree : trees) {
-            for (FileNode file : tree.getAllFileNodes()) {
-                var normalized = createNormalizedCopy(file);
-                files.merge(normalized.getRelativePath(), normalized, (existing, added) -> merge(existing, added, log));
+        for (int provider = 0; provider < normalizedTrees.size(); provider++) {
+            Map<String, FileNode> filesOfProvider = new TreeMap<>();
+            for (FileNode file : normalizedTrees.get(provider)) {
+                var path = matcher.match(provider, file.getRelativePath(), log);
+                file.setRelativePath(TreeString.valueOf(path));
+                filesOfProvider.merge(path, file, (existing, added) -> mergeSameProvider(existing, added, log));
             }
+            filesOfProvider.forEach(
+                    (path, file) -> files.merge(path, file, (existing, added) -> merge(existing, added, log)));
         }
 
         var root = new ModuleNode(name);
@@ -105,6 +119,16 @@ public class MetricsAggregator {
         var path = StringUtils.defaultIfBlank(file.getRelativePath(), file.getName());
         copy.setRelativePath(TreeString.valueOf(normalizer.normalize(path)));
         return copy;
+    }
+
+    // A provider reports the same path several times, e.g., the coverage of files with the same package in different
+    // modules if the coverage plugin did not find the source files
+    private FileNode mergeSameProvider(final FileNode existing, final FileNode added, final FilteredLog log) {
+        log.logError(
+                "File '%s' is reported several times by the same provider (e.g., in different modules), "
+                        + "merging the values",
+                existing.getRelativePath());
+        return (FileNode) existing.merge(added);
     }
 
     private FileNode merge(final FileNode existing, final FileNode added, final FilteredLog log) {
