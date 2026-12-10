@@ -1,0 +1,165 @@
+/* Grid of the trend dashboard: a fixed number of columns with tiles of 1x1, 2x1, or 2x2 cells */
+.trends-grid {
+    --trends-columns: 4;
+    --trends-row-height: 220px;
+
+    display: grid;
+    grid-template-columns: repeat(var(--trends-columns), minmax(0, 1fr));
+    grid-auto-rows: var(--trends-row-height);
+    grid-auto-flow: dense;
+    gap: var(--section-padding, 1rem);
+}
+
+@media (max-width: 1400px) {
+    .trends-grid {
+        --trends-columns: 3;
+    }
+}
+
+@media (max-width: 1000px) {
+    .trends-grid {
+        --trends-columns: 2;
+    }
+}
+
+@media (max-width: 600px) {
+    .trends-grid {
+        --trends-columns: 1;
+    }
+
+    /* a single column cannot hold tiles that span two columns */
+    .trends-grid .trends-tile {
+        grid-column: span 1 !important;
+    }
+}
+
+.trends-tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--form-input-border-radius, 10px);
+    background: var(--card-background, var(--background));
+    border: var(--card-border-width, 1px) solid var(--card-border-color, var(--input-border));
+}
+
+.trends-tile[data-size="SMALL"] {
+    grid-column: span 1;
+    grid-row: span 1;
+}
+
+.trends-tile[data-size="WIDE"] {
+    grid-column: span 2;
+    grid-row: span 1;
+}
+
+.trends-tile[data-size="LARGE"] {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+
+.trends-tile__header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 1.8rem;
+}
+
+.trends-tile__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--font-bold-weight, 600);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.trends-tile__title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.trends-tile__title a:hover {
+    text-decoration: underline;
+}
+
+.trends-tile__group {
+    color: var(--text-color-secondary);
+    font-weight: normal;
+    font-size: 0.8rem;
+}
+
+.trends-tile__chart {
+    flex: 1;
+    min-height: 0;
+}
+
+.trends-tile__tools {
+    display: none;
+    gap: 0.2rem;
+}
+
+.trends-tile__tools .jenkins-button,
+.trends-available__item .jenkins-button {
+    min-height: 1.6rem;
+    padding: 0 0.45rem;
+    font-size: 0.75rem;
+}
+
+.trends-tile__tools .jenkins-button[aria-pressed="true"] {
+    background: var(--button-background--hover, var(--item-background--hover));
+    font-weight: var(--font-bold-weight, 600);
+}
+
+.trends-empty {
+    color: var(--text-color-secondary);
+}
+
+/* Edit mode: tools in the header of the tiles, draggable tiles, and the list of the available charts */
+.trends-edit-only {
+    display: none !important;
+}
+
+.trends-editing .trends-edit-only {
+    display: revert !important;
+}
+
+.trends-editing .trends-tile__tools {
+    display: flex;
+}
+
+.trends-editing .trends-tile {
+    cursor: grab;
+    border-style: dashed;
+}
+
+.trends-editing .trends-tile__chart {
+    pointer-events: none;
+}
+
+.trends-tile--dragging {
+    opacity: 0.4;
+}
+
+.trends-available {
+    margin-top: calc(2 * var(--section-padding, 1rem));
+}
+
+.trends-available__groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--section-padding, 1rem);
+}
+
+.trends-available__group h3 {
+    margin: 0 0 0.4rem;
+    font-size: 0.9rem;
+}
+
+.trends-available__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+}

@@ -1,0 +1,381 @@
+/* global trendsProxy, echarts, echartsJenkinsApi */
+
+/*
+ * Renders the trend dashboard: the trend charts of all providers as tiles in a grid. The user selects the charts, the
+ * size of each tile, and the order of the tiles in the edit mode. The layout is stored in the local storage of the
+ * browser, so it is the same for all builds and jobs. The models of the charts are loaded asynchronously when a tile
+ * becomes visible (TrendsRunTab#getTrendModel).
+ */
+(function () {
+    const STORAGE_KEY = 'jenkins-metrics-aggregation-trends-layout';
+    const CHART_CONFIGURATION = JSON.stringify({numberOfBuilds: 50, numberOfDays: 0, buildAsDomain: true});
+    const SIZE_LABELS = {SMALL: '1×1', WIDE: '2×1', LARGE: '2×2'};
+
+    const dashboard = document.getElementById('trends-dashboard');
+    const grid = document.getElementById('trends-grid');
+    const model = JSON.parse(dashboard.dataset.model);
+    const tilesById = new Map(model.tiles.map(tile => [tile.id, tile]));
+    const charts = new Map(); // ID of the tile -> ECharts instance
+    let layout = readLayout();
+    let draggedId = null;
+
+    function readStoredLayout() {
+        try {
+            const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            return Array.isArray(stored) ? stored : [];
+        }
+        catch (e) {
+            return [];
+        }
+    }
+
+    function storeLayout() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+        }
+        catch (e) {
+            // ignore: storage is only a convenience
+        }
+    }
+
+    function isValidSize(size) {
+        return model.sizes.some(element => element.name === size);
+    }
+
+    /*
+     * Returns the layout of the dashboard: the entries of all tiles (ID, size, visibility) in the order of the grid.
+     * The stored layout may contain tiles of other jobs: these entries are kept, so that the layout of all jobs is
+     * stored in one entry. Tiles that are not part of the stored layout are appended with their default values.
+     */
+    function readLayout() {
+        const stored = readStoredLayout()
+            .filter(entry => entry && typeof entry.id === 'string')
+            .map(entry => ({
+                id: entry.id,
+                size: isValidSize(entry.size) ? entry.size : (tilesById.get(entry.id) || {}).size || 'SMALL',
+                visible: entry.visible !== false
+            }));
+        const known = new Set(stored.map(entry => entry.id));
+        model.tiles
+            .filter(tile => !known.has(tile.id))
+            .forEach(tile => stored.push({id: tile.id, size: tile.size, visible: tile.visible}));
+        return stored;
+    }
+
+    function resetLayout() {
+        const ids = new Set(model.tiles.map(tile => tile.id));
+        layout = layout.filter(entry => !ids.has(entry.id))
+            .concat(model.tiles.map(tile => ({id: tile.id, size: tile.size, visible: tile.visible})));
+        storeLayout();
+        render();
+    }
+
+    function findEntry(id) {
+        return layout.find(entry => entry.id === id);
+    }
+
+    function getVisibleEntries() {
+        return layout.filter(entry => entry.visible && tilesById.has(entry.id));
+    }
+
+    function isEditing() {
+        return document.body.classList.contains('trends-editing');
+    }
+
+    function createButton(label, title, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'jenkins-button jenkins-button--tertiary';
+        button.textContent = label;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function getSizeTitle(size) {
+        return dashboard.dataset['label' + size.charAt(0) + size.slice(1).toLowerCase()] || size;
+    }
+
+    function createTile(entry) {
+        const tile = tilesById.get(entry.id);
+
+        const element = document.createElement('div');
+        element.className = 'trends-tile';
+        element.dataset.id = entry.id;
+        element.dataset.size = entry.size;
+
+        const header = document.createElement('div');
+        header.className = 'trends-tile__header';
+
+        const title = document.createElement('div');
+        title.className = 'trends-tile__title';
+        title.title = tile.group + ': ' + tile.title;
+        let titleText = title;
+        if (tile.url) {
+            titleText = document.createElement('a');
+            titleText.href = dashboard.dataset.buildUrl + tile.url;
+            titleText.title = dashboard.dataset.labelDetails;
+            title.appendChild(titleText);
+        }
+        titleText.appendChild(document.createTextNode(tile.title + ' '));
+        const group = document.createElement('span');
+        group.className = 'trends-tile__group';
+        group.textContent = tile.group;
+        titleText.appendChild(group);
+        header.appendChild(title);
+
+        const tools = document.createElement('div');
+        tools.className = 'trends-tile__tools';
+        model.sizes.forEach(size => {
+            const button = createButton(SIZE_LABELS[size.name] || size.name, getSizeTitle(size.name), () => {
+                findEntry(entry.id).size = size.name;
+                storeLayout();
+                render();
+            });
+            button.setAttribute('aria-pressed', String(size.name === entry.size));
+            tools.appendChild(button);
+        });
+        tools.appendChild(createButton('✕', dashboard.dataset.labelRemove, () => {
+            findEntry(entry.id).visible = false;
+            storeLayout();
+            render();
+        }));
+        header.appendChild(tools);
+        element.appendChild(header);
+
+        const chart = document.createElement('div');
+        chart.className = 'trends-tile__chart';
+        element.appendChild(chart);
+
+        registerDragAndDrop(element);
+
+        return element;
+    }
+
+    function registerDragAndDrop(element) {
+        element.addEventListener('dragstart', function (event) {
+            draggedId = element.dataset.id;
+            element.classList.add('trends-tile--dragging');
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', draggedId);
+        });
+        element.addEventListener('dragend', function () {
+            draggedId = null;
+            element.classList.remove('trends-tile--dragging');
+        });
+        element.addEventListener('dragover', event => {
+            if (draggedId && draggedId !== element.dataset.id) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+            }
+        });
+        element.addEventListener('drop', event => {
+            event.preventDefault();
+            if (draggedId && draggedId !== element.dataset.id) {
+                moveBefore(draggedId, element.dataset.id, isAfter(element, event));
+            }
+        });
+    }
+
+    function isAfter(element, event) {
+        const bounds = element.getBoundingClientRect();
+        return event.clientX > bounds.left + bounds.width / 2;
+    }
+
+    function moveBefore(movedId, targetId, after) {
+        const moved = findEntry(movedId);
+        layout = layout.filter(entry => entry !== moved);
+        const index = layout.indexOf(findEntry(targetId));
+        layout.splice(after ? index + 1 : index, 0, moved);
+        storeLayout();
+        render();
+    }
+
+    function getBuildUrl(buildNumber) {
+        return dashboard.dataset.jobUrl + buildNumber + '/';
+    }
+
+    function createOptions(chartModel, size) {
+        const textColor = getComputedStyle(document.body).getPropertyValue('--text-color') || '#333';
+        const compact = size === 'SMALL';
+        return {
+            tooltip: {
+                trigger: 'axis',
+                confine: true
+            },
+            legend: {
+                show: !compact,
+                type: 'scroll',
+                top: 0,
+                textStyle: {
+                    color: textColor
+                }
+            },
+            grid: {
+                left: compact ? 0 : 10,
+                right: compact ? 4 : 10,
+                bottom: 0,
+                top: compact ? 8 : 30,
+                containLabel: true
+            },
+            xAxis: [{
+                type: 'category',
+                boundaryGap: false,
+                data: chartModel.domainAxisLabels,
+                axisLabel: {
+                    show: !compact,
+                    color: textColor
+                }
+            }],
+            yAxis: [{
+                type: 'value',
+                min: chartModel.zeroBasedYAxis ? 0 : (chartModel.rangeMin ?? 'dataMin'),
+                max: chartModel.rangeMax ?? 'dataMax',
+                splitNumber: compact ? 2 : 5,
+                axisLabel: {
+                    color: textColor,
+                    fontSize: compact ? 10 : 12
+                },
+                minInterval: chartModel.integerRangeAxis ? 1 : null
+            }],
+            series: chartModel.series.map(series => compact ? Object.assign({}, series, {symbol: 'none'}) : series)
+        };
+    }
+
+    function openBuild(chart, chartModel, tile, event) {
+        const pointInGrid = chart.convertFromPixel('grid', [event.offsetX, event.offsetY]);
+        const index = pointInGrid ? pointInGrid[0] : -1;
+        if (index >= 0 && index < chartModel.buildNumbers.length) {
+            const url = getBuildUrl(chartModel.buildNumbers[index]) + (tile.url || '');
+            if (event.event && (event.event.ctrlKey || event.event.metaKey)) {
+                window.open(url, '_blank');
+            }
+            else {
+                window.location.assign(url);
+            }
+        }
+    }
+
+    function loadChart(element) {
+        const id = element.dataset.id;
+        const tile = tilesById.get(id);
+        const chartElement = element.querySelector('.trends-tile__chart');
+        const chart = echarts.init(chartElement);
+        charts.set(id, chart);
+        chart.showLoading();
+
+        trendsProxy.getTrendModel(id, CHART_CONFIGURATION, function (response) {
+            if (charts.get(id) !== chart) {
+                return; // the tile has been rendered again in the meantime
+            }
+            chart.hideLoading();
+            const chartModel = JSON.parse(echartsJenkinsApi.resolveJenkinsColors(response.responseJSON));
+            echartsJenkinsApi.fixEmphasis(chartModel);
+            chart.setOption(createOptions(chartModel, element.dataset.size), true);
+            chart.getZr().on('click', event => {
+                if (!isEditing()) {
+                    openBuild(chart, chartModel, tile, event);
+                }
+            });
+        });
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        entries.filter(entry => entry.isIntersecting).forEach(entry => {
+            observer.unobserve(entry.target);
+            loadChart(entry.target);
+        });
+    }, {rootMargin: '200px'});
+
+    const resizeObserver = new ResizeObserver(entries => {
+        entries.forEach(entry => {
+            const chart = charts.get(entry.target.dataset.id);
+            if (chart) {
+                chart.resize();
+            }
+        });
+    });
+
+    function disposeCharts() {
+        observer.disconnect();
+        resizeObserver.disconnect();
+        charts.forEach(chart => chart.dispose());
+        charts.clear();
+    }
+
+    function renderAvailableCharts() {
+        const container = document.getElementById('trends-available-groups');
+        container.replaceChildren();
+
+        const hidden = model.tiles.filter(tile => !findEntry(tile.id).visible);
+        document.getElementById('trends-available-empty').classList.toggle('jenkins-hidden', hidden.length > 0);
+
+        const groups = new Map();
+        hidden.forEach(tile => {
+            if (!groups.has(tile.group)) {
+                groups.set(tile.group, []);
+            }
+            groups.get(tile.group).push(tile);
+        });
+        groups.forEach(function (tiles, name) {
+            const group = document.createElement('div');
+            group.className = 'trends-available__group';
+            const heading = document.createElement('h3');
+            heading.textContent = name;
+            group.appendChild(heading);
+            tiles.forEach(tile => {
+                const item = document.createElement('div');
+                item.className = 'trends-available__item';
+                const label = document.createElement('span');
+                label.textContent = tile.title;
+                item.appendChild(label);
+                item.appendChild(createButton('+', dashboard.dataset.labelAdd, function () {
+                    const entry = findEntry(tile.id);
+                    entry.visible = true;
+                    layout = layout.filter(element => element !== entry).concat(entry);
+                    storeLayout();
+                    render();
+                }));
+                group.appendChild(item);
+            });
+            container.appendChild(group);
+        });
+    }
+
+    function render() {
+        disposeCharts();
+        grid.replaceChildren();
+
+        const visible = getVisibleEntries();
+        document.getElementById('trends-empty').classList.toggle('jenkins-hidden', visible.length > 0);
+        visible.forEach(entry => {
+            const element = createTile(entry);
+            element.draggable = isEditing();
+            grid.appendChild(element);
+            observer.observe(element);
+            resizeObserver.observe(element);
+        });
+        renderAvailableCharts();
+    }
+
+    function toggleEditMode() {
+        const editing = !isEditing();
+        document.body.classList.toggle('trends-editing', editing);
+        const button = document.getElementById('trends-edit');
+        button.querySelector('.trends-edit-label').textContent
+            = editing ? button.dataset.doneLabel : button.dataset.editLabel;
+        grid.querySelectorAll('.trends-tile').forEach(function (element) {
+            element.draggable = editing;
+        });
+    }
+
+    document.getElementById('trends-edit').addEventListener('click', toggleEditMode);
+    document.getElementById('trends-reset').addEventListener('click', resetLayout);
+
+    if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+    }
+
+    render();
+})();

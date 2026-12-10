@@ -1,0 +1,46 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <st:adjunct includes="io.jenkins.plugins.echarts"/>
+
+    <l:app-bar title="${it.displayName}">
+      <button type="button" id="trends-reset" class="jenkins-button jenkins-button--tertiary trends-edit-only">
+        <l:icon src="symbol-refresh-outline plugin-ionicons-api"/>
+        ${%reset}
+      </button>
+      <button type="button" id="trends-edit" class="jenkins-button"
+              data-edit-label="${%customize}" data-done-label="${%done}">
+        <l:icon src="symbol-options-outline plugin-ionicons-api"/>
+        <span class="trends-edit-label">${%customize}</span>
+      </button>
+    </l:app-bar>
+
+    <div id="trends-dashboard" class="trends-dashboard"
+         data-model="${it.dashboardModel}"
+         data-job-url="${rootURL}/${it.run.parent.url}"
+         data-build-url="${rootURL}/${it.run.url}"
+         data-label-small="${%size-small}"
+         data-label-wide="${%size-wide}"
+         data-label-large="${%size-large}"
+         data-label-remove="${%remove}"
+         data-label-add="${%add}"
+         data-label-details="${%details}">
+      <div id="trends-grid" class="trends-grid"/>
+      <p id="trends-empty" class="trends-empty jenkins-hidden">${%empty}</p>
+
+      <div id="trends-available" class="trends-available trends-edit-only">
+        <h2 class="jenkins-section__title">${%available}</h2>
+        <p class="jenkins-section__description">${%available-description}</p>
+        <div id="trends-available-groups" class="trends-available__groups"/>
+        <p id="trends-available-empty" class="jenkins-hidden">${%available-empty}</p>
+      </div>
+    </div>
+
+    <st:bind var="trendsProxy" value="${it}"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.TrendsRunTab.trends"/>
+  </l:run-subpage>
+
+</j:jelly>

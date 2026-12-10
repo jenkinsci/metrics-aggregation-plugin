@@ -1,0 +1,75 @@
+package io.jenkins.plugins.metrics.providers;
+
+import edu.hm.hafner.echarts.BuildResult;
+import hudson.model.Run;
+import io.jenkins.plugins.analysis.core.charts.NewVersusFixedTrendChart;
+import io.jenkins.plugins.analysis.core.charts.SeverityTrendChart;
+import io.jenkins.plugins.analysis.core.model.AnalysisHistory;
+import io.jenkins.plugins.analysis.core.model.ByIdResultSelector;
+import io.jenkins.plugins.analysis.core.model.ResultAction;
+import io.jenkins.plugins.analysis.core.util.AnalysisBuildResult;
+import io.jenkins.plugins.metrics.model.TileSize;
+import io.jenkins.plugins.metrics.model.TrendChartDefinition;
+import io.jenkins.plugins.metrics.model.TrendChartProvider;
+import java.util.ArrayList;
+import java.util.List;
+import org.jenkinsci.plugins.variant.OptionalExtension;
+
+/**
+ * Provides the trend charts of the warnings plugin. If a build has the results of several static analysis tools, there
+ * is a chart with the warnings of all tools by severity. For each tool, there is a small chart with its warnings by
+ * severity and a chart with the new and fixed warnings (hidden by default).
+ *
+ * @author Ullrich Hafner
+ */
+@OptionalExtension(requirePlugins = "warnings-ng", ordinal = -30)
+public class WarningsTrendChartProvider extends TrendChartProvider {
+    static final String ALL_TOOLS_ID = "all";
+    static final String NEW_VERSUS_FIXED_SUFFIX = ".new-fixed";
+
+    @Override
+    public String getId() {
+        return WarningsMetricsProvider.ID;
+    }
+
+    @Override
+    public String getDisplayName() {
+        return Messages.Warnings_displayName();
+    }
+
+    @Override
+    public List<TrendChartDefinition> createCharts(final Run<?, ?> run) {
+        var actions = run.getActions(ResultAction.class);
+
+        List<TrendChartDefinition> charts = new ArrayList<>();
+        if (actions.size() > 1) {
+            List<Iterable<? extends BuildResult<AnalysisBuildResult>>> histories = actions.stream()
+                    .<Iterable<? extends BuildResult<AnalysisBuildResult>>>map(action -> createHistory(run, action))
+                    .toList();
+            charts.add(new TrendChartDefinition(
+                            ALL_TOOLS_ID,
+                            Messages.Warnings_allTools(),
+                            configuration -> new SeverityTrendChart().aggregate(histories, configuration))
+                    .withSize(TileSize.WIDE));
+        }
+        for (ResultAction action : actions) {
+            var history = createHistory(run, action);
+            charts.add(new TrendChartDefinition(
+                            action.getId(),
+                            action.getName(),
+                            configuration -> new SeverityTrendChart().create(history, configuration))
+                    .withUrl(action.getUrlName()));
+            charts.add(new TrendChartDefinition(
+                            action.getId() + NEW_VERSUS_FIXED_SUFFIX,
+                            Messages.Warnings_newVersusFixed(action.getName()),
+                            configuration -> new NewVersusFixedTrendChart().create(history, configuration))
+                    .withUrl(action.getUrlName())
+                    .hiddenByDefault());
+        }
+        return charts;
+    }
+
+    private AnalysisHistory createHistory(final Run<?, ?> run, final ResultAction action) {
+        return new AnalysisHistory(run, new ByIdResultSelector(action.getId()));
+    }
+}

@@ -1,6 +1,6 @@
 # Konzept: Neues metrics-aggregation-plugin
 
-Stand: 9. Dezember 2026
+Stand: 10. Dezember 2026
 
 ## Ziel
 
@@ -63,7 +63,7 @@ Kein `null` im Plugin: fehlende Ergebnisse werden über NullObjects (z. B. leere
 
 ### Provider
 
-Zunächst im Metrics-Plugin selbst, mit optionalen Dependencies und `@OptionalExtension(requirePlugins = ...)` aus dem Variant-Plugin (`@Extension(optional = true)` ist deprecated). So muss in Warnings und Forensics vorerst nichts released werden.
+Zunächst im Metrics-Plugin selbst, mit optionalen Dependencies und `@OptionalExtension(requirePlugins = ...)` aus dem Variant-Plugin (`@Extension(optional = true)` ist deprecated). So muss in Warnings und Forensics vorerst nichts released werden. Ziel ist der Umzug der Provider in die jeweiligen Plugins (siehe „Provider in die jeweiligen Plugins umsiedeln“).
 
 - Coverage: Node aus `CoverageBuildAction.getResult()` übernehmen (mit oder ohne Coverage-Werte, konfigurierbar).
 - Warnings: alle `ResultAction`s eines Builds → `Report` → nach Datei gruppieren → FileNodes mit WARNINGS/ERRORS. Die Logik aus dem alten `WarningsMetricsProviderFactory` kann als Vorlage dienen.
@@ -129,6 +129,92 @@ Erfahrungen:
 2. **Package-Spalte**: Das echte Package geht bei der Aggregation verloren (Pakete werden aus den Ordnern gebildet). Package von den Providern übernehmen (Coverage: `PackageNode` der Datei, Warnings: `Issue.getPackageName()`, Coverage bevorzugt), sonst Fallback auf den Ordner. In der Tabelle eigene Spalte „Package“ in der Gruppe „Datei“, standardmäßig sichtbar, wenn es Packages gibt; dann den Ordner standardmäßig ausblenden.
 3. **Deltas**: Für den ersten Stand nur Gesamtwerte. Deltas zum Referenz-Build später („Was hat sich in diesem Build/PR verschlechtert?“): Baum des Referenz-Builds transient mitberechnen (Referenz-Build über Forensics bzw. Coverage) oder robuster mit dem persistierenden Step aus Phase 2. UI wie im Coverage-Plugin: Spaltenmodus Werte/Deltas/kombiniert und Dateifilter „Geänderte Dateien“.
 
+## Weitere Features (Evaluation vom 10. Dezember 2026)
+
+### Histogramme
+
+Pabst zeigt Histogramme der Methodenabdeckung, der LOC und der Warnungen pro Klasse (Kap. 4.3, 5). Laut seiner Auswertung waren die Klassen oft zu klein (LOC: Breite 5 bei 1 bis 5.466 Zeilen ergibt 1.093 Klassen). Das ist mit `HistogramBuckets` aus dem Coverage-Plugin (`HotspotsModel`) gelöst: höchstens 10 Klassen mit „schönen“ Breiten (1/2/5), bei schiefen Verteilungen automatisch logarithmisch.
+
+- Mehrwert im Metrics-Plugin: Verteilung über die Dateien für jede Metrik aller Provider (Warnungen, Churn, Autoren, Komplexität, Coverage), nicht nur für die Metriken des Coverage-Plugins.
+- Nur sinnvoll mit Interaktion: Klick auf einen Balken filtert die Tabelle der Dateien bzw. markiert die Dateien in der TreeMap.
+- `HistogramBuckets` nicht kopieren, sondern in eine gemeinsame Bibliothek verschieben, am besten `echarts-build-trends` (reines Chart-Modell ohne Jenkins). Coverage- und Metrics-Plugin nutzen sie dann gemeinsam.
+- Auch als Kachel im Trend-Dashboard denkbar (siehe unten).
+
+### Trend-Dashboard mit Kacheln
+
+Die Trend-Charts der Provider werden auf einem eigenen Tab als Kacheln in einem festen Raster gezeigt (ähnlich wie auf dem iPad). Der Nutzer wählt die Charts aus und legt die Größe fest (1x1, 2x1, 2x2).
+
+Bestandsaufnahme: Alle Plugins liefern `LinesChartModel` aus `echarts-build-trends`, also dasselbe Format.
+
+| Plugin | Charts | Zugänglich |
+|---|---|---|
+| Warnings | `SeverityTrendChart`, `ToolsTrendChart`, `NewVersusFixedTrendChart`, `HealthTrendChart` | öffentliches Interface `TrendChart` |
+| Coverage | `CoverageTrendChart`, `MetricsTrendChart` | öffentlich |
+| Forensics | `CodeMetricTrendChart`, `FilesCountTrendChart`, `RelativeCountTrendChart`, `AddedVersusDeletedLinesTrendChart` | package-private |
+| JUnit | Ergebnis- und Dauer-Trends (ECharts) | Fremd-Plugin |
+
+Extension Point: ein zweiter Extension Point, `MetricsProvider` wird nicht erweitert. Der `MetricsProvider` liefert den Dateibaum eines Builds, Trends gehören zum Job. Plugins sollen auch nur Charts liefern können (z. B. JUnit).
+
+```java
+public abstract class TrendChartProvider implements ExtensionPoint {
+    public abstract String getId();                                  // "warnings"
+    public abstract List<TrendChartDefinition> getCharts(Job<?, ?> job);
+}
+
+public interface TrendChartDefinition {
+    String getId();                                                   // stabil, z. B. "warnings.severity"
+    String getDisplayName();
+    TileSize getDefaultSize();                                       // ONE_BY_ONE, TWO_BY_ONE, TWO_BY_TWO
+    LinesChartModel create(Run<?, ?> latest, ChartModelConfiguration configuration);
+}
+```
+
+UI:
+
+- Eigener Run-Tab „Trends“ (Historie ab dem angezeigten Build), passend zur neuen Build-Seite.
+- CSS Grid mit fester Spaltenzahl (z. B. 4, auf schmalen Bildschirmen weniger) und fester Zeilenhöhe; Größen über `grid-column: span 2` / `grid-row: span 2`, `grid-auto-flow: dense` füllt Lücken.
+- Bearbeitungsmodus „Anpassen“: Charts hinzufügen/entfernen, Größe wählen, Reihenfolge per Drag & Drop.
+- Kompakte Darstellung für 1x1 (keine Legende, keine Achsenbeschriftung, nur Linien und Tooltip) als eigene ECharts-Option im Metrics-Plugin, `echarts-api` bleibt unverändert.
+- Auswahl, Größe und Reihenfolge zunächst im `localStorage` (wie die Trend-Konfiguration von `echarts-api`), später ggf. als `UserProperty` (geräteübergreifend).
+- Performance: Jede Kachel lädt ihr Modell asynchron per `@JavaScriptMethod`, möglichst erst wenn sie sichtbar ist; Anzahl der Builds begrenzt wie in den Plugins (Warnings lädt pro Build die `AnalysisResult`s).
+- Später mit dem persistierenden Step (Phase 2): generischer Trend für jede `Metric` als weiterer `TrendChartProvider` des Metrics-Plugins.
+
+Stand der Umsetzung (Branch `trend-dashboard`):
+
+- `model`: `TrendChartProvider` (`createCharts(Run)`), `TrendChartDefinition` (unveränderlich, `withSize`, `withUrl`, `hiddenByDefault`; das Modell entsteht erst in `createModel` und wird dort nach JSON serialisiert, weil Warnings `edu.hm.hafner.echarts.LinesChartModel` und Coverage `edu.hm.hafner.echarts.line.LinesChartModel` liefern) und `TileSize` (SMALL 1x1, WIDE 2x1, LARGE 2x2).
+- `providers`: `WarningsTrendChartProvider` (ab zwei Tools „Alle Werkzeuge“ über `SeverityTrendChart.aggregate`, WIDE; pro Tool Schweregrade, SMALL, und „Neu vs. Behoben“, ausgeblendet) und `CoverageTrendChartProvider` (pro `CoverageBuildAction` ein Chart aller Prozentwerte, WIDE, falls Coverage vorhanden; pro absoluter Metrik ein SMALL-Chart, sichtbar nur LOC, Cyclomatic Complexity und Tests, ignorierte Metriken wie im Coverage-Plugin). Nicht verfügbar: Health-Trend (`getHealthDescriptor` ist package-private) und Tools-Trend über alle Tools (`CompositeBuildResultsIterable` ist package-private).
+- `view`: `TrendsRunTab` (URL `trends`, ausgeblendet ohne Charts, eigene `TrendsRunTabFactory` mit Ordinal -50). IDs der Kacheln: `<Provider-ID>.<Chart-ID>`. `getDashboardModel()` liefert Kacheln und Größen als JSON, `getTrendModel(id, configuration)` das Modell eines Charts (unbekannte ID: leeres Chart). Historie jeweils ab dem angezeigten Build, fest 50 Builds.
+- UI (`trends.js`, `trends.css`): CSS Grid mit 4/3/2/1 Spalten je nach Breite, Zeilenhöhe 220px, `grid-auto-flow: dense`. 1x1 kompakt ohne Legende und X-Achse. Modelle werden per `IntersectionObserver` erst geladen, wenn die Kachel sichtbar wird; Klick auf einen Punkt öffnet den Build (mit Unterseite des Charts), der Titel verlinkt die Details. Bearbeitungsmodus „Anpassen“: Größe (1×1, 2×1, 2×2), Entfernen, Drag & Drop, Liste der ausgeblendeten Charts nach Provider zum Hinzufügen, „Zurücksetzen“. Layout im `localStorage` (`jenkins-metrics-aggregation-trends-layout`) als Liste `{id, size, visible}` für alle Jobs gemeinsam; neue Charts werden mit ihren Standardwerten angehängt.
+
+### Provider in die jeweiligen Plugins umsiedeln
+
+Statt die Forensics-Charts öffentlich zu machen, wandern die Provider (`MetricsProvider` und `TrendChartProvider`) in die Plugins, deren Daten sie liefern. Das ist die Zielarchitektur, sie passt zum Ziel aus dem Abschnitt UI („das Coverage-Plugin wird selbst ein Provider“).
+
+Vorteile:
+
+- Zugriff auf Interna (package-private Charts, Modelle), keine zusätzliche öffentliche API nur für das Metrics-Plugin.
+- Änderungen am Modell eines Plugins brechen den Provider beim Kompilieren im selben Repository und nicht erst im Metrics-Plugin.
+- Das Metrics-Plugin verliert die optionalen Dependencies auf Coverage, Warnings und Forensics und damit das Problem der stillschweigend übersprungenen Extensions bei zu alten Versionen (siehe Erfahrungen). Es ist dann nur noch Aggregator und UI.
+
+Nachteile und Bedingungen:
+
+- Die Abhängigkeit dreht sich um: Die Plugins hängen optional am Metrics-Plugin (`@OptionalExtension(requirePlugins = "metrics-aggregation")`). Zyklen vermeiden: Der Umzug eines Providers muss die Dependency des Metrics-Plugins auf dieses Plugin vollständig entfernen (z. B. Coverage ↔ Metrics).
+- Die Extension Points sind noch jung. Jede Änderung zieht Releases in mehreren Repositories nach sich. Deshalb erst umziehen, wenn `MetricsProvider` und `TrendChartProvider` stabil sind.
+- Übergang: Altes Metrics-Plugin und neues Provider-Plugin liefern dieselbe ID. Der Aggregator nimmt pro ID nur einen Provider und protokolliert den doppelten.
+- JUnit ist ein Fremd-Plugin: der JUnit-Provider bleibt im Metrics-Plugin.
+
+Vorgehen: Forensics als Pilot (`forensics-api` enthält `FileStatistics` und die Charts, ein Umzug ersetzt das Öffentlichmachen der Charts). Coverage und Warnings folgen, wenn sich die API im Pilot bewährt hat.
+
+### JUnit-Provider
+
+Die meisten Pipelines nutzen den `junit`-Step und nicht den JUnit-Parser des Coverage-Plugins; Tests fehlen daher bisher fast immer.
+
+- Zuerst als `TrendChartProvider` (bestanden/fehlgeschlagen/übersprungen, Dauer): wenig Aufwand, sofort sichtbar.
+- Danach als `MetricsProvider`, mit offenen Punkten:
+  - Zuständigkeit für `TESTS` und `TEST_SUCCESS_RATE` klären: `CoverageMetricsProvider` beansprucht diese Metriken bereits (alle außer Containern und `FILE_METRIC`). Entweder übernimmt JUnit die Test-Metriken, oder der Aggregator wählt bei Doppelungen eine Quelle.
+  - `TestResultAction` kennt nur Klassennamen (`CaseResult.getClassName()`), keine Quelldateien: `edu.hm.FooTest` → `edu/hm/FooTest.java`, danach `PathMatcher`. Die Werte hängen an Testklassen, nicht an `Foo.java`; die Zuordnung `FooTest` → `Foo` wäre eine Heuristik und kommt vorerst nicht.
+  - Testdauer, fehlgeschlagene und übersprungene Tests fehlen im `Metric`-Enum (Release des coverage-model nötig).
+
 ## UI
 
 Vorlage ist das neue UI des Coverage-Plugins (`RunTab`, `OverviewModel`, `TreeMapModel`, `ScatterModel`, `FilesModel`, `HistogramBuckets`). Die Models dort hängen an `CoverageViewModel` (`parent`) und haben package-private Konstruktoren.
@@ -153,4 +239,7 @@ Ersetzt werden: Paket `model`, `MetricsTreeNode`, `MetricsTableModel`, `JacksonF
 2. coverage-model-api-plugin nach dem Muster von `analysis-model-api-plugin`. Erledigt (`0.86.0-13.v16ea_05ef2429`, Coverage-Plugin `4.3658.v99c44c55d30c`).
 3. Neues Metrics-Plugin: Extension Point, Aggregator mit Pfad-Normalisierung, Provider für Warnings, Forensics und Coverage. Umgesetzt (PR #41); Pfadabgleich über Endungen (Branch `path-matching`).
 4. UI: Overview, Tabelle, Scatter, TreeMap im Coverage-Stil, transient berechnet. Tabelle der Dateien mit Dateifilter und Spaltendialog umgesetzt (PR #41, erstes Release 2.x), Sidepanel und Scatter-Plot (PR #42), TreeMap (PR #44), Overview (Branch `overview`). Später: Upgrade von `data-tables-api` auf DataTables 3 (eigenes Projekt, alle Extensions auf neue Major-Versionen).
-5. Danach: persistierender Step, Trends und Quality Gates, abgeleitete Metriken (CRAP), JUnit, Migration der Software-Metriken aus dem Coverage-Plugin.
+5. Trend-Dashboard: Extension Point `TrendChartProvider` und Kachel-Raster mit den Charts von Warnings und Coverage, Bearbeitungsmodus (Auswahl, Größe, Reihenfolge im `localStorage`). Umgesetzt (Branch `trend-dashboard`).
+6. Forensics-Provider als Pilot nach `forensics-api` umsiedeln (Dateimetriken und Trend-Charts), JUnit-Trend-Charts im Metrics-Plugin.
+7. `HistogramBuckets` nach `echarts-build-trends` verschieben, Histogramm im Insights-Tab mit Filter auf die Tabelle, optional als Kachel.
+8. Danach: persistierender Step, generische Metrik-Trends und Quality Gates, abgeleitete Metriken (CRAP), JUnit als Dateimetrik-Provider, Umzug der Provider von Coverage und Warnings, Migration der Software-Metriken aus dem Coverage-Plugin.
