@@ -27,12 +27,13 @@ import java.util.function.Predicate;
  *
  * @author Ullrich Hafner
  */
+@SuppressWarnings("PMD.CouplingBetweenObjects") // the model combines the values of all cards of the overview
 public class OverviewModel implements ModelObject {
     /**
      * Metrics whose value for the whole project is not the sum of the values of the files: an author or a commit is
      * counted in every file that has been changed. The values of the project are stored in the root of the tree (see
-     * {@link io.jenkins.plugins.metrics.model.MetricsProvider#createTree}). If the root has no such value, the overview
-     * shows no total.
+     * {@link io.jenkins.plugins.metrics.model.MetricsProvider#createTree}) and are shown in the repository card. The
+     * cards of the providers show no total for these metrics.
      */
     static final Set<Metric> NOT_SUMMABLE = EnumSet.of(Metric.AUTHORS, Metric.COMMITS);
 
@@ -101,6 +102,25 @@ public class OverviewModel implements ModelObject {
      */
     public List<FileFilter> getFileCounts() {
         return new MetricsTableModel(MetricsRunTab.FILES_TABLE_ID, tree, providers, locale).getFileFilters();
+    }
+
+    /**
+     * Returns the number of distinct authors and commits of the project. These values are stored in the root of the
+     * tree, since they are not the sum of the values of the files.
+     *
+     * @return the values of the project, empty if no provider reports these values
+     */
+    public List<RepositoryCount> getRepositoryCounts() {
+        return List.of(
+                        createRepositoryCount(Metric.AUTHORS, Messages.Repository_Authors()),
+                        createRepositoryCount(Metric.COMMITS, Messages.Repository_Commits()))
+                .stream()
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    private Optional<RepositoryCount> createRepositoryCount(final Metric metric, final String label) {
+        return getProjectValue(metric).map(value -> new RepositoryCount(label, value.asText(locale)));
     }
 
     /**
@@ -193,7 +213,7 @@ public class OverviewModel implements ModelObject {
                         .filter(value -> value.asDouble() != 0)
                         .isPresent())
                 .toList();
-        var total = NOT_SUMMABLE.contains(metric) ? format(getProjectValue(metric)) : format(tree.getValue(metric));
+        var total = NOT_SUMMABLE.contains(metric) ? NO_VALUE : format(tree.getValue(metric));
         var worst = files.stream().max(createWorstFileComparator(metric));
         return new FileMetricSummary(
                 metric,
@@ -424,6 +444,27 @@ public class OverviewModel implements ModelObject {
 
         public String getWorstValue() {
             return worstValue;
+        }
+    }
+
+    /**
+     * A value of the whole repository, e.g., the number of distinct authors.
+     */
+    public static final class RepositoryCount {
+        private final String label;
+        private final String value;
+
+        RepositoryCount(final String label, final String value) {
+            this.label = label;
+            this.value = value;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getValue() {
+            return value;
         }
     }
 }

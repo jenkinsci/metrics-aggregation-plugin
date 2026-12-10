@@ -35,6 +35,8 @@
           </div>
         </j:if>
 
+        <j:set var="repositoryCounts" value="${it.repositoryCounts}"/>
+        <div class="insights-overview__row">
         <l:card title="${%Files}">
           <div class="insights-overview__counts">
             <j:forEach var="count" items="${it.fileCounts}">
@@ -49,6 +51,20 @@
             </div>
           </div>
         </l:card>
+
+        <j:if test="${!repositoryCounts.isEmpty()}">
+          <l:card title="${%Repository}">
+            <div class="insights-overview__counts">
+              <j:forEach var="count" items="${repositoryCounts}">
+                <div class="insights-overview__count">
+                  <div class="insights-overview__count-value">${count.value}</div>
+                  <div class="insights-overview__count-label">${count.label}</div>
+                </div>
+              </j:forEach>
+            </div>
+          </l:card>
+        </j:if>
+        </div>
 
         <j:if test="${!coverageSummaries.isEmpty()}">
           <l:card title="${%Coverage}">
