@@ -8,6 +8,7 @@ import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Value;
+import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
@@ -56,6 +57,28 @@ class MetricsRunTabTest {
                 .first()
                 .extracting(FileFilter::getCount)
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void shouldProvideLogOfAggregation() {
+        var aggregator = createAggregator(createTree());
+        when(aggregator.aggregate(any(Run.class), any())).thenAnswer(invocation -> {
+            FilteredLog log = invocation.getArgument(1);
+            log.logInfo("-> Warnings: 1 files");
+            log.logError("Path conflict");
+            return createTree();
+        });
+        var tab = new MetricsRunTab(mock(Run.class), aggregator);
+
+        var log = tab.getLog();
+
+        assertThat(log.getDisplayName()).isEqualTo(Messages.Log_displayName());
+        assertThat(log.getTab()).isSameAs(tab);
+        assertThat(log.hasErrors()).isTrue();
+        assertThat(log.getInfoMessages()).containsExactly("-> Warnings: 1 files");
+        assertThat(log.getErrorMessages()).hasSize(2).endsWith("Path conflict");
+        assertThat(tab.getOverview().getErrorCount()).isEqualTo(1);
+        verify(aggregator).aggregate(any(Run.class), any());
     }
 
     @Test

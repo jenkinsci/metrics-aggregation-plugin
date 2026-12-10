@@ -9,31 +9,20 @@ import hudson.model.Run;
 import io.jenkins.plugins.datatables.AsyncTableContentProvider;
 import io.jenkins.plugins.datatables.TableModel;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
-import java.lang.ref.SoftReference;
-import java.util.Collections;
-import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.Optional;
-import java.util.WeakHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import jenkins.model.Tab;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Defines the insights tab for a run (URL {@code insights}). The tab shows the metrics of all providers that have been aggregated by the
- * {@link MetricsAggregator}. The aggregated tree is computed on demand and cached for completed builds.
+ * {@link MetricsAggregator}. The aggregated tree is computed on demand and cached for completed builds (see {@link AggregationCache}).
  *
  * @author Ullrich Hafner
  */
 public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     static final String URL = "insights";
     static final String FILES_TABLE_ID = "metrics-files";
-
-    private static final Logger LOGGER = Logger.getLogger(MetricsRunTab.class.getName());
-    private static final Map<Run<?, ?>, SoftReference<ModuleNode>> CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final Run<?, ?> run;
     private final MetricsAggregator aggregator;
@@ -80,27 +69,20 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
      * @return the aggregated tree
      */
     public ModuleNode getTree() {
-        if (run.isBuilding()) {
-            return aggregate();
-        }
-
-        var cached = Optional.ofNullable(CACHE.get(run)).map(SoftReference::get);
-        if (cached.isPresent()) {
-            return cached.get();
-        }
-        var tree = aggregate();
-        CACHE.put(run, new SoftReference<>(tree));
-        return tree;
+        return getResult().tree();
     }
 
-    private ModuleNode aggregate() {
-        var log = new FilteredLog("Errors while aggregating the metrics of " + run.getFullDisplayName() + ":");
-        var tree = aggregator.aggregate(run, log);
-        if (LOGGER.isLoggable(Level.FINE)) {
-            log.getInfoMessages().forEach(LOGGER::fine);
-        }
-        log.getErrorMessages().forEach(LOGGER::warning);
-        return tree;
+    /**
+     * Returns the messages and errors that have been recorded while aggregating the metrics of the run.
+     *
+     * @return the log of the aggregation
+     */
+    FilteredLog getAggregationLog() {
+        return getResult().log();
+    }
+
+    private AggregationCache.AggregationResult getResult() {
+        return AggregationCache.get(run, aggregator);
     }
 
     /**
@@ -118,7 +100,17 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
      * @return the model of the overview
      */
     public OverviewModel getOverview() {
-        return new OverviewModel(this, getTree(), aggregator.getProviders());
+        return new OverviewModel(
+                this, getTree(), aggregator.getProviders(), getAggregationLog().size());
+    }
+
+    /**
+     * Returns the model of the log messages of the aggregation (URL {@code insights/log}).
+     *
+     * @return the model of the log messages
+     */
+    public LogModel getLog() {
+        return new LogModel(this, getAggregationLog());
     }
 
     /**

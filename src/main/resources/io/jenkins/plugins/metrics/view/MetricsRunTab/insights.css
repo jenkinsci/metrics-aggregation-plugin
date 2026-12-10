@@ -172,3 +172,26 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Log messages of the aggregation */
+.insights-log-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-padding);
+}
+
+.insights-log {
+    display: block;
+    overflow-y: auto;
+    margin: 0;
+    padding-left: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+.insights-overview__errors {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
