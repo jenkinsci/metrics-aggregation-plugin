@@ -48,6 +48,17 @@ class MetricsRunTabTest {
     }
 
     @Test
+    void shouldProvideOverviewAsStartPage() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(createTree()));
+
+        assertThat(tab.getOverview().getTab()).isSameAs(tab);
+        assertThat(tab.getOverview().getFileCounts())
+                .first()
+                .extracting(FileFilter::getCount)
+                .isEqualTo(1L);
+    }
+
+    @Test
     void shouldUseProvidersForColumnGroups() {
         var provider = mock(MetricsProvider.class);
         when(provider.getProvidedMetrics()).thenReturn(Set.of(Metric.WARNINGS));

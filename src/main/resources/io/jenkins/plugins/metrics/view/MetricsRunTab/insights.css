@@ -58,3 +58,117 @@
 .insights-threshold {
     width: 7em;
 }
+
+/* Overview: cards with the values of the whole project */
+.insights-overview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-padding);
+}
+
+.insights-overview__counts,
+.insights-overview__rings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--section-padding) * 1.5);
+}
+
+.insights-overview__count-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.insights-overview__count-label,
+.insights-ring-widget__title {
+    color: var(--text-color-secondary);
+}
+
+.insights-ring-widget {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.insights-ring {
+    --insights-ring-value: 0;
+    --insights-ring-color: var(--text-color-secondary);
+    position: relative;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: conic-gradient(
+        var(--insights-ring-color) calc(var(--insights-ring-value) * 1%),
+        var(--input-border, #e5e7eb) 0);
+}
+
+.insights-ring__hole {
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    background: var(--card-background, #fff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.insights-ring__label {
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.insights-ring-widget__counts,
+.insights-ring-widget__perfect,
+.insights-ring-widget__missed {
+    font-size: var(--font-size-xs);
+    color: var(--text-color-secondary);
+}
+
+.insights-ring-widget__missed {
+    font-weight: 600;
+    color: var(--red);
+}
+
+.insights-overview__grid {
+    display: grid;
+    column-gap: 24px;
+    row-gap: 4px;
+    align-items: center;
+}
+
+.insights-overview__grid--metrics {
+    /* metric, total, worst value, element of the worst value (aggregation) */
+    grid-template-columns: minmax(160px, max-content) max-content max-content 1fr;
+}
+
+.insights-overview__grid--files {
+    /* metric, total, files, worst value, worst file */
+    grid-template-columns: minmax(160px, max-content) max-content max-content max-content minmax(0, 1fr);
+}
+
+.insights-overview__header {
+    color: var(--text-color-secondary);
+    font-weight: 600;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--jenkins-border-color, #e5e7eb);
+}
+
+.insights-overview__label,
+.insights-overview__value {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* The worst value consists of two aligned columns: the value and the element (file or aggregation) */
+.insights-overview__header--worst {
+    grid-column: span 2;
+}
+
+.insights-overview__object {
+    min-width: 0;
+    color: var(--text-color-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
