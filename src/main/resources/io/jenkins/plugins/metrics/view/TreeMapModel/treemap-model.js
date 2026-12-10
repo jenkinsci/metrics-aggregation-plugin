@@ -115,8 +115,8 @@
             return {green: DEFAULT_GREEN, red: DEFAULT_RED};
         }
         const values = collectFileValues(tree, []);
-        const min = values.length > 0 ? Math.min(...values) : 0;
-        const max = values.length > 0 ? Math.max(...values) : 0;
+        const min = values.length > 0 ? values.reduce((a, b) => Math.min(a, b)) : 0;
+        const max = values.length > 0 ? values.reduce((a, b) => Math.max(a, b)) : 0;
         return largerIsBetter ? {green: max, red: min} : {green: min, red: max};
     }
 
