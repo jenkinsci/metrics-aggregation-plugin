@@ -221,8 +221,8 @@ class MetricsAggregatorTest {
         assertThat(aggregated.getValue(Metric.LINE)).isEqualTo(coverage.getValue(Metric.LINE));
         assertThat(log.getInfoMessages())
                 .contains(
-                        "-> " + coverage.getName() + ": 10 files, mapped 10 paths to the paths of other providers:",
-                        "   edu/hm/hafner/util/PathUtil.java -> " + WORKSPACE_FOLDER + "PathUtil.java",
+                        "-> " + coverage.getName() + ": 10 files, mapped 10 paths to the paths of other providers "
+                                + "by adding the prefix 'src/main/java/'",
                         "-> tree: 1 files",
                         "Aggregated 10 files of 3 providers");
         assertThat(log.getErrorMessages()).isEmpty();
@@ -281,7 +281,7 @@ class MetricsAggregatorTest {
         var warnings = new ModuleNode("warnings");
         for (int i = 0; i < 25; i++) {
             coverage.addChild(createFile("edu/hm/F" + i + ".java", new Value(Metric.LOC, 1)));
-            warnings.addChild(createFile("src/edu/hm/F" + i + ".java", new Value(Metric.WARNINGS, 1)));
+            warnings.addChild(createFile("src" + i + "/edu/hm/F" + i + ".java", new Value(Metric.WARNINGS, 1)));
         }
 
         new MetricsAggregator().aggregate(PROJECT, List.of(coverage, warnings), log);
@@ -311,7 +311,13 @@ class MetricsAggregatorTest {
         assertThat(aggregated.getAllFileNodes())
                 .hasSize(5)
                 .allSatisfy(file -> assertThat(file.getRelativePath()).startsWith(SUBFOLDER));
-        assertThat(log.getInfoMessages()).contains("   added the prefix '" + SUBFOLDER + "' to the 2 other paths");
+        assertThat(log.getInfoMessages())
+                .containsExactly(
+                        "-> coverage: 3 files",
+                        "-> forensics: 5 files, mapped 3 paths to the paths of other providers "
+                                + "by adding the prefix '" + SUBFOLDER + "'",
+                        "   added the prefix to the 2 other paths as well",
+                        "Aggregated 5 files of 2 providers");
         assertThat(log.getErrorMessages()).isEmpty();
     }
 

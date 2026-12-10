@@ -114,14 +114,7 @@ public class MetricsAggregator {
         Map<String, FileNode> files = new TreeMap<>();
         for (int provider = 0; provider < normalizedTrees.size(); provider++) {
             var filesOfTree = normalizedTrees.get(provider);
-            Map<String, String> mappings = new TreeMap<>();
-            for (FileNode file : filesOfTree) {
-                var original = file.getRelativePath();
-                var path = matcher.match(provider, original, log);
-                if (!path.equals(original)) {
-                    mappings.put(original, path);
-                }
-            }
+            var mappings = mapPaths(matcher, provider, filesOfTree, log);
             var prefix = PathPrefix.find(mappings);
             int prefixed = 0;
             Map<String, FileNode> filesOfProvider = new TreeMap<>();
@@ -137,9 +130,10 @@ public class MetricsAggregator {
                 file.setRelativePath(TreeString.valueOf(path));
                 filesOfProvider.merge(path, file, (existing, added) -> mergeSameProvider(existing, added, log));
             }
-            logProvider(names.get(provider), filesOfTree.size(), mappings, log);
-            if (prefixed > 0) {
-                log.logInfo("   added the prefix '%s' to the %d other paths", prefix.get(), prefixed);
+            if (prefix.isPresent()) {
+                logPrefix(names.get(provider), filesOfTree.size(), mappings.size(), prefix.get(), prefixed, log);
+            } else {
+                logProvider(names.get(provider), filesOfTree.size(), mappings, log);
             }
             logProviderMessages(providerLogs.get(provider), log);
             filesOfProvider.forEach(
@@ -151,6 +145,20 @@ public class MetricsAggregator {
                 (path, file) -> root.findOrCreatePackageNode(getFolder(path)).addChild(file));
         log.logInfo("Aggregated %d files of %d providers", files.size(), trees.size());
         return root;
+    }
+
+    // Maps the paths of the provider to the paths of the other providers, unchanged paths are not part of the result
+    private Map<String, String> mapPaths(
+            final PathMatcher matcher, final int provider, final List<FileNode> files, final FilteredLog log) {
+        Map<String, String> mappings = new TreeMap<>();
+        for (FileNode file : files) {
+            var original = file.getRelativePath();
+            var path = matcher.match(provider, original, log);
+            if (!path.equals(original)) {
+                mappings.put(original, path);
+            }
+        }
+        return mappings;
     }
 
     // Logs a summary for each provider, the mapped paths are limited so that the log stays readable
@@ -166,6 +174,22 @@ public class MetricsAggregator {
                 .forEach(entry -> log.logInfo("   %s -> %s", entry.getKey(), entry.getValue()));
         if (mappings.size() > MAX_MAPPINGS) {
             log.logInfo("   ... and %d more", mappings.size() - MAX_MAPPINGS);
+        }
+    }
+
+    // If all paths got the same prefix, the individual mappings do not provide additional information
+    private void logPrefix(
+            final String name,
+            final int size,
+            final int mapped,
+            final String prefix,
+            final int prefixed,
+            final FilteredLog log) {
+        log.logInfo(
+                "-> %s: %d files, mapped %d paths to the paths of other providers by adding the prefix '%s'",
+                name, size, mapped, prefix);
+        if (prefixed > 0) {
+            log.logInfo("   added the prefix to the %d other paths as well", prefixed);
         }
     }
 
