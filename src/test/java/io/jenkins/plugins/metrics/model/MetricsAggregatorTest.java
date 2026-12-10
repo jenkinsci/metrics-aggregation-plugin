@@ -34,6 +34,8 @@ class MetricsAggregatorTest {
     private static final String PATH = "src/main/java/edu/hm/hafner/A.java";
     private static final String FILE_NAME = "A.java";
     private static final String ERRORS_TITLE = "Errors";
+    private static final String SUBFOLDER = "repository/";
+    private static final String PATH_PREFIX = "src/main/java/edu/hm/";
     private static final String JACOCO_REPORT = "jacoco-codingstyle.xml";
     private static final String WORKSPACE_FOLDER = "src/main/java/edu/hm/hafner/util/";
     private static final List<String> JACOCO_FILES = List.of(
@@ -289,6 +291,65 @@ class MetricsAggregatorTest {
                 .startsWith("-> coverage: 25 files, mapped 25 paths to the paths of other providers:")
                 .contains("   ... and 5 more", "-> warnings: 25 files", "Aggregated 25 files of 2 providers");
         assertThat(log.getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldAddPrefixToPathsWithoutCounterpart() {
+        var log = createLog();
+
+        var coverage = new ModuleNode("coverage");
+        var forensics = new ModuleNode("forensics");
+        for (String fileName : List.of("A.java", "B.java", "C.java")) {
+            coverage.addChild(createFile(SUBFOLDER + PATH_PREFIX + fileName, new Value(Metric.LOC, 1)));
+            forensics.addChild(createFile(PATH_PREFIX + fileName, new Value(Metric.COMMITS, 1)));
+        }
+        forensics.addChild(createFile("src/test/java/edu/hm/ATest.java", new Value(Metric.COMMITS, 1)));
+        forensics.addChild(createFile("pom.xml", new Value(Metric.COMMITS, 1)));
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(coverage, forensics), log);
+
+        assertThat(aggregated.getAllFileNodes())
+                .hasSize(5)
+                .allSatisfy(file -> assertThat(file.getRelativePath()).startsWith(SUBFOLDER));
+        assertThat(log.getInfoMessages()).contains("   added the prefix '" + SUBFOLDER + "' to the 2 other paths");
+        assertThat(log.getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldNotAddPrefixIfThereAreTooFewMappings() {
+        var log = createLog();
+
+        var coverage = createTree(SUBFOLDER + PATH_PREFIX + "A.java", new Value(Metric.LOC, 1));
+        var forensics = new ModuleNode("forensics");
+        forensics.addChild(createFile(PATH_PREFIX + "A.java", new Value(Metric.COMMITS, 1)));
+        forensics.addChild(createFile("pom.xml", new Value(Metric.COMMITS, 1)));
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(coverage, forensics), log);
+
+        assertThat(aggregated.getAllFileNodes())
+                .extracting(FileNode::getRelativePath)
+                .containsExactlyInAnyOrder(SUBFOLDER + PATH_PREFIX + "A.java", "pom.xml");
+    }
+
+    @Test
+    void shouldShowMessagesOfProvidersBelowTheirSummary() {
+        var log = createLog();
+
+        var coverage = createProvider("Coverage", createTree(PATH, new Value(Metric.LOC, 1)));
+        when(coverage.createTree(any(), any())).thenAnswer(invocation -> {
+            FilteredLog providerLog = invocation.getArgument(1);
+            providerLog.logInfo("mapped 1 paths");
+            providerLog.logError("Conflict in coverage");
+            return createTree(PATH, new Value(Metric.LOC, 1));
+        });
+        var jenkins = mock(JenkinsFacade.class);
+        when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(List.of(coverage));
+
+        new MetricsAggregator(jenkins).aggregate(createRun(), log);
+
+        assertThat(log.getInfoMessages())
+                .containsExactly("-> Coverage: 1 files", "   mapped 1 paths", "Aggregated 1 files of 1 providers");
+        assertThat(log.getErrorMessages()).containsExactly(ERRORS_TITLE, "Conflict in coverage");
     }
 
     private ModuleNode readJacocoReport(final String name) {

@@ -11,6 +11,7 @@ import hudson.model.Run;
 import io.jenkins.plugins.coverage.metrics.steps.CoverageBuildAction;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.metrics.model.PathMatcher;
+import io.jenkins.plugins.metrics.model.PathPrefix;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -78,12 +79,24 @@ public class CoverageMetricsProvider extends MetricsProvider {
         Map<String, FileNode> files = new TreeMap<>();
         Map<String, String> packages = new HashMap<>();
         int mapped = 0;
+        int prefixed = 0;
         for (int result = 0; result < results.size(); result++) {
+            Map<String, String> mappings = new TreeMap<>();
             for (FileNode file : results.get(result)) {
                 var original = getPath(file);
                 var path = matcher.match(result, original, log);
                 if (!path.equals(original)) {
-                    mapped++;
+                    mappings.put(original, path);
+                }
+            }
+            mapped += mappings.size();
+            var prefix = PathPrefix.find(mappings);
+            for (FileNode file : results.get(result)) {
+                var original = getPath(file);
+                var path = mappings.getOrDefault(original, original);
+                if (prefix.isPresent() && !mappings.containsKey(original)) {
+                    path = prefix.get() + original;
+                    prefixed++;
                 }
                 var copy = (FileNode) file.copyTree();
                 copy.setRelativePath(TreeString.valueOf(path));
@@ -92,7 +105,10 @@ public class CoverageMetricsProvider extends MetricsProvider {
             }
         }
         if (mapped > 0) {
-            log.logInfo("Coverage: mapped %d paths to the paths of other coverage results", mapped);
+            log.logInfo("mapped %d paths to the paths of other coverage results", mapped);
+        }
+        if (prefixed > 0) {
+            log.logInfo("added the source folder to the %d other paths of these coverage results", prefixed);
         }
 
         var root = new ModuleNode(getDisplayName());

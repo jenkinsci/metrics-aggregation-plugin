@@ -66,11 +66,15 @@ public class MetricsAggregator {
      */
     public ModuleNode aggregate(final Run<?, ?> run, final FilteredLog log) {
         var providers = getProviders();
-        var trees = providers.stream()
-                .map(provider -> provider.createTree(run, log))
-                .toList();
+        List<FilteredLog> logs = new ArrayList<>();
+        List<Node> trees = new ArrayList<>();
+        for (MetricsProvider provider : providers) {
+            var providerLog = new FilteredLog(StringUtils.EMPTY);
+            trees.add(provider.createTree(run, providerLog));
+            logs.add(providerLog);
+        }
         var names = providers.stream().map(MetricsProvider::getDisplayName).toList();
-        return aggregate(run.getParent().getDisplayName(), names, trees, log);
+        return aggregate(run.getParent().getDisplayName(), names, trees, logs, log);
     }
 
     /**
@@ -83,34 +87,61 @@ public class MetricsAggregator {
      * @return the aggregated tree
      */
     public ModuleNode aggregate(final String name, final List<? extends Node> trees, final FilteredLog log) {
-        return aggregate(name, trees.stream().map(Node::getName).toList(), trees, log);
+        return aggregate(
+                name,
+                trees.stream().map(Node::getName).toList(),
+                trees,
+                trees.stream().map(tree -> new FilteredLog(StringUtils.EMPTY)).toList(),
+                log);
     }
 
     private ModuleNode aggregate(
-            final String name, final List<String> names, final List<? extends Node> trees, final FilteredLog log) {
+            final String name,
+            final List<String> names,
+            final List<? extends Node> trees,
+            final List<FilteredLog> providerLogs,
+            final FilteredLog log) {
         var normalizedTrees = trees.stream()
                 .map(tree -> tree.getAllFileNodes().stream()
                         .map(this::createNormalizedCopy)
                         .toList())
                 .toList();
-        var matcher = new PathMatcher(normalizedTrees.stream()
+        var pathsOfProviders = normalizedTrees.stream()
                 .map(files -> files.stream().map(FileNode::getRelativePath).collect(Collectors.toSet()))
-                .toList());
+                .toList();
+        var matcher = new PathMatcher(pathsOfProviders);
 
         Map<String, FileNode> files = new TreeMap<>();
         for (int provider = 0; provider < normalizedTrees.size(); provider++) {
-            Map<String, FileNode> filesOfProvider = new TreeMap<>();
-            List<String> mappings = new ArrayList<>();
-            for (FileNode file : normalizedTrees.get(provider)) {
+            var filesOfTree = normalizedTrees.get(provider);
+            Map<String, String> mappings = new TreeMap<>();
+            for (FileNode file : filesOfTree) {
                 var original = file.getRelativePath();
                 var path = matcher.match(provider, original, log);
                 if (!path.equals(original)) {
-                    mappings.add("   " + original + " -> " + path);
+                    mappings.put(original, path);
+                }
+            }
+            var prefix = PathPrefix.find(mappings);
+            int prefixed = 0;
+            Map<String, FileNode> filesOfProvider = new TreeMap<>();
+            for (FileNode file : filesOfTree) {
+                var original = file.getRelativePath();
+                var path = mappings.getOrDefault(original, original);
+                if (prefix.isPresent()
+                        && !mappings.containsKey(original)
+                        && !pathsOfProviders.get(provider).contains(prefix.get() + original)) {
+                    path = prefix.get() + original;
+                    prefixed++;
                 }
                 file.setRelativePath(TreeString.valueOf(path));
                 filesOfProvider.merge(path, file, (existing, added) -> mergeSameProvider(existing, added, log));
             }
-            logProvider(names.get(provider), normalizedTrees.get(provider).size(), mappings, log);
+            logProvider(names.get(provider), filesOfTree.size(), mappings, log);
+            if (prefixed > 0) {
+                log.logInfo("   added the prefix '%s' to the %d other paths", prefix.get(), prefixed);
+            }
+            logProviderMessages(providerLogs.get(provider), log);
             filesOfProvider.forEach(
                     (path, file) -> files.merge(path, file, (existing, added) -> merge(existing, added, log)));
         }
@@ -123,16 +154,25 @@ public class MetricsAggregator {
     }
 
     // Logs a summary for each provider, the mapped paths are limited so that the log stays readable
-    private void logProvider(final String name, final int size, final List<String> mappings, final FilteredLog log) {
+    private void logProvider(
+            final String name, final int size, final Map<String, String> mappings, final FilteredLog log) {
         if (mappings.isEmpty()) {
             log.logInfo("-> %s: %d files", name, size);
             return;
         }
         log.logInfo("-> %s: %d files, mapped %d paths to the paths of other providers:", name, size, mappings.size());
-        mappings.stream().sorted().limit(MAX_MAPPINGS).forEach(log::logInfo);
+        mappings.entrySet().stream()
+                .limit(MAX_MAPPINGS)
+                .forEach(entry -> log.logInfo("   %s -> %s", entry.getKey(), entry.getValue()));
         if (mappings.size() > MAX_MAPPINGS) {
             log.logInfo("   ... and %d more", mappings.size() - MAX_MAPPINGS);
         }
+    }
+
+    // The messages of a provider are shown below the summary of the provider
+    private void logProviderMessages(final FilteredLog providerLog, final FilteredLog log) {
+        providerLog.getInfoMessages().forEach(message -> log.logInfo("   %s", message));
+        providerLog.getErrorMessages().stream().filter(StringUtils::isNotBlank).forEach(log::logError);
     }
 
     private FileNode createNormalizedCopy(final FileNode file) {

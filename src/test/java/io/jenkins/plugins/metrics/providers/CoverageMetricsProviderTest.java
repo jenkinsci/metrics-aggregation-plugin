@@ -133,8 +133,7 @@ class CoverageMetricsProviderTest {
             assertThat(file.getValue(Metric.LINE)).isPresent();
             assertThat(file.getValue(Metric.LOC)).contains(new Value(Metric.LOC, 20));
         });
-        assertThat(log.getInfoMessages())
-                .containsExactly("Coverage: mapped 1 paths to the paths of other coverage results");
+        assertThat(log.getInfoMessages()).containsExactly("mapped 1 paths to the paths of other coverage results");
         assertThat(log.getErrorMessages()).isEmpty();
     }
 
