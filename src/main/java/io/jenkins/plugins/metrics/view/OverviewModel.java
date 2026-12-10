@@ -27,11 +27,13 @@ import java.util.function.Predicate;
  *
  * @author Ullrich Hafner
  */
+@SuppressWarnings("PMD.CouplingBetweenObjects") // the model combines the values of all cards of the overview
 public class OverviewModel implements ModelObject {
     /**
      * Metrics whose value for the whole project is not the sum of the values of the files: an author or a commit is
-     * counted in every file that has been changed. The overview therefore shows only the worst file for these metrics.
-     * The values of the project could be taken from the repository statistics of the forensics plugin.
+     * counted in every file that has been changed. The values of the project are stored in the root of the tree (see
+     * {@link io.jenkins.plugins.metrics.model.MetricsProvider#createTree}) and are shown in the repository card. The
+     * cards of the providers show no total for these metrics.
      */
     static final Set<Metric> NOT_SUMMABLE = EnumSet.of(Metric.AUTHORS, Metric.COMMITS);
 
@@ -100,6 +102,25 @@ public class OverviewModel implements ModelObject {
      */
     public List<FileFilter> getFileCounts() {
         return new MetricsTableModel(MetricsRunTab.FILES_TABLE_ID, tree, providers, locale).getFileFilters();
+    }
+
+    /**
+     * Returns the number of distinct authors and commits of the project. These values are stored in the root of the
+     * tree, since they are not the sum of the values of the files.
+     *
+     * @return the values of the project, empty if no provider reports these values
+     */
+    public List<RepositoryCount> getRepositoryCounts() {
+        return List.of(
+                        createRepositoryCount(Metric.AUTHORS, Messages.Repository_Authors()),
+                        createRepositoryCount(Metric.COMMITS, Messages.Repository_Commits()))
+                .stream()
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    private Optional<RepositoryCount> createRepositoryCount(final Metric metric, final String label) {
+        return getProjectValue(metric).map(value -> new RepositoryCount(label, value.asText(locale)));
     }
 
     /**
@@ -203,6 +224,13 @@ public class OverviewModel implements ModelObject {
                 worst.flatMap(file -> file.getValue(metric))
                         .map(value -> value.asText(locale))
                         .orElse(NO_VALUE));
+    }
+
+    // The value of the project is stored in the root of the tree and is not aggregated from the files
+    private Optional<Value> getProjectValue(final Metric metric) {
+        return tree.getValues().stream()
+                .filter(value -> value.getMetric() == metric)
+                .findAny();
     }
 
     // The worst file is the maximum of this comparator
@@ -394,7 +422,8 @@ public class OverviewModel implements ModelObject {
          * Returns whether the value of the project is not the sum of the values of the files (see
          * {@link OverviewModel#NOT_SUMMABLE}).
          *
-         * @return {@code true} if there is no value for the project, {@code false} otherwise
+         * @return {@code true} if the value of the project is not the sum of the values of the files, {@code false}
+         *         otherwise
          */
         public boolean isNotSummable() {
             return notSummable;
@@ -415,6 +444,27 @@ public class OverviewModel implements ModelObject {
 
         public String getWorstValue() {
             return worstValue;
+        }
+    }
+
+    /**
+     * A value of the whole repository, e.g., the number of distinct authors.
+     */
+    public static final class RepositoryCount {
+        private final String label;
+        private final String value;
+
+        RepositoryCount(final String label, final String value) {
+            this.label = label;
+            this.value = value;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getValue() {
+            return value;
         }
     }
 }

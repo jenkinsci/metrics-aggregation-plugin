@@ -16,6 +16,7 @@ import io.jenkins.plugins.metrics.view.OverviewModel.CoverageSummary;
 import io.jenkins.plugins.metrics.view.OverviewModel.FileMetricSummary;
 import io.jenkins.plugins.metrics.view.OverviewModel.MetricSummary;
 import io.jenkins.plugins.metrics.view.OverviewModel.ProviderSummary;
+import io.jenkins.plugins.metrics.view.OverviewModel.RepositoryCount;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -97,6 +98,27 @@ class OverviewModelTest {
     }
 
     @Test
+    void shouldShowAuthorsAndCommitsOfProjectInRepositoryCard() {
+        var tree = createTree();
+        tree.addValue(new Value(Metric.AUTHORS, 5));
+        var model = new OverviewModel(
+                new MetricsRunTab(mock(Run.class)),
+                tree,
+                List.of(createWarningsProvider(), createForensicsProvider()),
+                0,
+                Locale.ENGLISH);
+
+        assertThat(model.getRepositoryCounts())
+                .extracting(RepositoryCount::getLabel, RepositoryCount::getValue)
+                .containsExactly(tuple(Messages.Repository_Authors(), "5"));
+
+        var forensics = model.getProviderSummaries().get(1).getMetrics();
+        assertThat(forensics)
+                .extracting(FileMetricSummary::getMetric, FileMetricSummary::getTotal, FileMetricSummary::isNotSummable)
+                .containsExactly(tuple(Metric.AUTHORS, "–", true), tuple(Metric.CODE_CHURN, "30", false));
+    }
+
+    @Test
     void shouldNotSumAuthorsAndCommits() {
         var model = createModel(List.of(createWarningsProvider(), createForensicsProvider()));
 
@@ -124,6 +146,7 @@ class OverviewModelTest {
         assertThat(model.getSoftwareMetrics()).isEmpty();
         assertThat(model.getProviderSummaries()).isEmpty();
         assertThat(model.getProviderCount()).isZero();
+        assertThat(model.getRepositoryCounts()).isEmpty();
     }
 
     private OverviewModel createModel(final List<MetricsProvider> providers) {

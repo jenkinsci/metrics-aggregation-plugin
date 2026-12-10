@@ -83,6 +83,21 @@ class MetricsAggregatorTest {
     }
 
     @Test
+    void shouldCopyValuesOfProjectFromRootsOfProviders() {
+        var warnings = new ModuleNode("warnings");
+        warnings.addChild(createFile("src/A.java", new Value(Metric.WARNINGS, 1)));
+        var forensics = new ModuleNode("forensics");
+        forensics.addChild(createFile("src/A.java", new Value(Metric.AUTHORS, 2)));
+        forensics.addChild(createFile("src/B.java", new Value(Metric.AUTHORS, 2)));
+        forensics.addValue(new Value(Metric.AUTHORS, 3));
+
+        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(warnings, forensics), createLog());
+
+        assertThat(aggregated.getValues()).containsExactly(new Value(Metric.AUTHORS, 3));
+        assertThat(aggregated.getValue(Metric.AUTHORS)).contains(new Value(Metric.AUTHORS, 3));
+    }
+
+    @Test
     void shouldKeepFilesThatAreReportedBySingleProviders() {
         var log = createLog();
 

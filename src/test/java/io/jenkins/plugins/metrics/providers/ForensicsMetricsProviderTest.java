@@ -8,6 +8,7 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
+import io.jenkins.plugins.forensics.miner.CommitDiffItem;
 import io.jenkins.plugins.forensics.miner.FileStatistics;
 import io.jenkins.plugins.forensics.miner.ForensicsBuildAction;
 import io.jenkins.plugins.forensics.miner.RepositoryStatistics;
@@ -35,6 +36,24 @@ class ForensicsMetricsProviderTest {
         var tree = new ForensicsMetricsProvider().createTree(createRun(), createLog());
 
         assertThat(tree.getAllFileNodes()).isEmpty();
+        assertThat(tree.getValues()).isEmpty();
+    }
+
+    @Test
+    void shouldCountDistinctAuthorsAndCommitsOfProject() {
+        var first = new CommitDiffItem("1", "alice", 0);
+        var second = new CommitDiffItem("2", "bob", 0);
+        var third = new CommitDiffItem("3", "alice", 0);
+        var a = createStatistics("A.java", 2, 2, 0, first, second);
+        var b = createStatistics("B.java", 2, 3, 0, first, second, third);
+        var c = createStatistics("C.java", 1, 1, 0, third);
+        var run = createRun(createAction(a, b), createAction(c));
+
+        var tree = new ForensicsMetricsProvider().createTree(run, createLog());
+
+        assertThat(tree.getValues())
+                .containsExactlyInAnyOrder(new Value(Metric.AUTHORS, 2), new Value(Metric.COMMITS, 3));
+        assertThat(tree.getValue(Metric.COMMITS)).contains(new Value(Metric.COMMITS, 3));
     }
 
     @Test
@@ -57,8 +76,13 @@ class ForensicsMetricsProviderTest {
     }
 
     private FileStatistics createStatistics(
-            final String fileName, final int authors, final int commits, final int churn) {
+            final String fileName,
+            final int authors,
+            final int commits,
+            final int churn,
+            final CommitDiffItem... items) {
         var statistics = mock(FileStatistics.class);
+        when(statistics.getCommits()).thenReturn(List.of(items));
         when(statistics.getFileName()).thenReturn(fileName);
         when(statistics.getNumberOfAuthors()).thenReturn(authors);
         when(statistics.getNumberOfCommits()).thenReturn(commits);

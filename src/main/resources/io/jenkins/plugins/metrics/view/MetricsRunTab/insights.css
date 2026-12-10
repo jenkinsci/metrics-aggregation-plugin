@@ -66,6 +66,13 @@
     gap: var(--section-padding);
 }
 
+/* The files and the repository card share a row, a single card spans the whole row */
+.insights-overview__row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: var(--section-padding);
+}
+
 .insights-overview__counts,
 .insights-overview__rings {
     display: flex;
