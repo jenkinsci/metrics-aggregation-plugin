@@ -7,16 +7,20 @@ import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
+import io.jenkins.plugins.forensics.miner.CommitStatistics;
 import io.jenkins.plugins.forensics.miner.FileStatistics;
 import io.jenkins.plugins.forensics.miner.ForensicsBuildAction;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.metrics.model.PathNormalizer;
+import java.util.Collection;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the forensics plugins: the number of authors and commits and the code churn of each file.
+ * The root of the tree contains the number of distinct authors and commits of the project.
  * The paths of the files are relative to the root of the repository, so the repository needs to be checked out into
  * the root of the workspace.
  *
@@ -46,12 +50,27 @@ public class ForensicsMetricsProvider extends MetricsProvider {
     @Override
     public Node createTree(final Run<?, ?> run, final FilteredLog log) {
         var root = new ModuleNode(getDisplayName());
-        run.getActions(ForensicsBuildAction.class).stream()
+        var files = run.getActions(ForensicsBuildAction.class).stream()
                 .map(ForensicsBuildAction::getResult)
                 .flatMap(statistics -> statistics.getFileStatistics().stream())
-                .map(this::createFile)
-                .forEach(root::addChild);
+                .toList();
+        files.stream().map(this::createFile).forEach(root::addChild);
+        if (!files.isEmpty()) {
+            addProjectValues(root, files);
+        }
         return root;
+    }
+
+    // A commit or author is part of the statistics of every changed file, so the values of the project are computed
+    // from the distinct commits of all files
+    private void addProjectValues(final ModuleNode root, final List<FileStatistics> files) {
+        var commits = files.stream()
+                .map(FileStatistics::getCommits)
+                .flatMap(Collection::stream)
+                .toList();
+        var statistics = new CommitStatistics(commits);
+        root.addValue(new Value(Metric.AUTHORS, statistics.getAuthorCount()));
+        root.addValue(new Value(Metric.COMMITS, statistics.getCommitCount()));
     }
 
     private FileNode createFile(final FileStatistics statistics) {

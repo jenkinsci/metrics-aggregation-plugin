@@ -141,6 +141,7 @@ public class MetricsAggregator {
         }
 
         var root = new ModuleNode(name);
+        trees.forEach(tree -> tree.getValues().forEach(root::replaceValue));
         files.forEach(
                 (path, file) -> root.findOrCreatePackageNode(getFolder(path)).addChild(file));
         log.logInfo("Aggregated %d files of %d providers", files.size(), trees.size());

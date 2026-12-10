@@ -97,6 +97,23 @@ class OverviewModelTest {
     }
 
     @Test
+    void shouldShowAuthorsAndCommitsOfProject() {
+        var tree = createTree();
+        tree.addValue(new Value(Metric.AUTHORS, 5));
+        var model = new OverviewModel(
+                new MetricsRunTab(mock(Run.class)),
+                tree,
+                List.of(createWarningsProvider(), createForensicsProvider()),
+                0,
+                Locale.ENGLISH);
+
+        var forensics = model.getProviderSummaries().get(1).getMetrics();
+        assertThat(forensics)
+                .extracting(FileMetricSummary::getMetric, FileMetricSummary::getTotal, FileMetricSummary::isNotSummable)
+                .containsExactly(tuple(Metric.AUTHORS, "5", true), tuple(Metric.CODE_CHURN, "30", false));
+    }
+
+    @Test
     void shouldNotSumAuthorsAndCommits() {
         var model = createModel(List.of(createWarningsProvider(), createForensicsProvider()));
 

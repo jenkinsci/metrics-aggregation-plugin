@@ -40,7 +40,9 @@ public abstract class MetricsProvider implements ExtensionPoint {
     /**
      * Creates a tree with the metrics of the specified build. The relative paths of the files in this tree must be
      * relative to the workspace of the build so that the files of the different providers can be matched (see
-     * {@link PathNormalizer}). The name of each file must be the file name of its relative path.
+     * {@link PathNormalizer}). The name of each file must be the file name of its relative path. Values that are
+     * stored in the root of the tree are the values of the whole project: use them for metrics where the value of the
+     * project is not the aggregation of the values of the files (e.g., the number of distinct authors).
      *
      * @param run the build to get the metrics for
      * @param log the logger for messages and errors
