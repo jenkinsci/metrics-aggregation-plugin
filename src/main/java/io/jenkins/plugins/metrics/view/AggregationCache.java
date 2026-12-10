@@ -10,8 +10,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Aggregates the metrics of a run and caches the result of completed builds. The aggregated tree and the log of the
@@ -21,7 +19,6 @@ import java.util.logging.Logger;
  * @author Ullrich Hafner
  */
 final class AggregationCache {
-    private static final Logger LOGGER = Logger.getLogger(AggregationCache.class.getName());
     private static final Map<Run<?, ?>, SoftReference<AggregationResult>> CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -53,10 +50,6 @@ final class AggregationCache {
     private static AggregationResult aggregate(final Run<?, ?> run, final MetricsAggregator aggregator) {
         var log = new FilteredLog("Errors while aggregating the metrics of " + run.getFullDisplayName() + ":");
         var aggregation = aggregator.aggregate(run, log);
-        if (LOGGER.isLoggable(Level.FINE)) {
-            log.getInfoMessages().forEach(LOGGER::fine);
-        }
-        log.getErrorMessages().forEach(LOGGER::warning);
         return new AggregationResult(aggregation.tree(), aggregation.folderValues(), log);
     }
 
