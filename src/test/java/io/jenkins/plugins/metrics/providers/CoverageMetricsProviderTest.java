@@ -107,6 +107,36 @@ class CoverageMetricsProviderTest {
                                 + "using the worse values");
     }
 
+    @Test
+    void shouldMatchPathsOfResultsWithDifferentRootFolders() {
+        var log = createLog();
+        var jacoco = new ModuleNode("jacoco");
+        jacoco.createPackageNode("edu.hm.hafner")
+                .createFileNode("A.java", TreeString.valueOf("edu/hm/hafner/A.java"))
+                .createClassNode("edu.hm.hafner.A")
+                .createMethodNode("method", "()V")
+                .addValue(new CoverageBuilder()
+                        .withMetric(Metric.LINE)
+                        .withCovered(1)
+                        .withMissed(1)
+                        .build());
+        var metrics = new ModuleNode("metrics");
+        metrics.createPackageNode("edu.hm.hafner")
+                .createFileNode("A.java", TreeString.valueOf("module/" + PATH + "A.java"))
+                .addValue(new Value(Metric.LOC, 20));
+        var run = createRun(createAction(jacoco), createAction(metrics));
+
+        var tree = new CoverageMetricsProvider().createTree(run, log);
+
+        assertThat(tree.getAllFileNodes()).singleElement().satisfies(file -> {
+            assertThat(file).hasRelativePath("module/" + PATH + "A.java");
+            assertThat(file.getValue(Metric.LINE)).isPresent();
+            assertThat(file.getValue(Metric.LOC)).contains(new Value(Metric.LOC, 20));
+        });
+        assertThat(log.getInfoMessages()).containsExactly("mapped 1 paths to the paths of other coverage results");
+        assertThat(log.getErrorMessages()).isEmpty();
+    }
+
     private void addComplexity(final Node tree, final int complexity) {
         tree.getAllMethodNodes()
                 .forEach(method -> method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, complexity)));

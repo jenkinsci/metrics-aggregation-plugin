@@ -44,12 +44,30 @@ class PathMatcherTest {
     }
 
     @Test
-    void shouldKeepPathThatIsReportedByOtherProvider() {
+    void shouldMapSamePathOfSeveralProviders() {
         var log = new FilteredLog(ERRORS_TITLE);
         var matcher =
                 new PathMatcher(List.of(Set.of(SOURCE_ROOT_PATH), Set.of(SOURCE_ROOT_PATH), Set.of(WORKSPACE_PATH)));
 
-        assertThat(matcher.match(0, SOURCE_ROOT_PATH, log)).isEqualTo(SOURCE_ROOT_PATH);
+        assertThat(matcher.match(0, SOURCE_ROOT_PATH, log)).isEqualTo(WORKSPACE_PATH);
+        assertThat(matcher.match(1, SOURCE_ROOT_PATH, log)).isEqualTo(WORKSPACE_PATH);
+        assertThat(log.getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldFollowMatchesTransitively() {
+        var log = new FilteredLog(ERRORS_TITLE);
+        var workspacePath = "repository/" + WORKSPACE_PATH;
+        // coverage: JaCoCo did not find the source file, the metrics parser did
+        // forensics: the repository is in a subfolder of the workspace
+        var matcher = new PathMatcher(List.of(Set.of(SOURCE_ROOT_PATH, workspacePath), Set.of(WORKSPACE_PATH)));
+
+        assertThat(matcher.match(0, SOURCE_ROOT_PATH, log))
+                .as("the path of the same provider is found via the path of the other provider")
+                .isEqualTo(workspacePath);
+        assertThat(matcher.match(1, WORKSPACE_PATH, log)).isEqualTo(workspacePath);
+        assertThat(matcher.match(0, workspacePath, log)).isEqualTo(workspacePath);
+        assertThat(log.getErrorMessages()).isEmpty();
     }
 
     @Test

@@ -6,9 +6,12 @@ import edu.hm.hafner.coverage.Metric.MetricValueType;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.util.FilteredLog;
+import edu.hm.hafner.util.TreeString;
 import hudson.model.Run;
 import io.jenkins.plugins.coverage.metrics.steps.CoverageBuildAction;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
+import io.jenkins.plugins.metrics.model.PathMatcher;
+import io.jenkins.plugins.metrics.model.PathPrefix;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -22,7 +25,8 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the coverage plugin: the code coverage, mutation coverage, tests, and the software metrics
- * (e.g., lines of code or complexity). The files of all coverage results of a build are merged by their path into a single tree.
+ * (e.g., lines of code or complexity). The files of all coverage results of a build are matched by their paths (see {@link PathMatcher}) and merged into a
+ * single tree.
  *
  * @author Ullrich Hafner
  */
@@ -52,7 +56,9 @@ public class CoverageMetricsProvider extends MetricsProvider {
      * Creates the tree with the files of all coverage results of the build. The results of different coverage steps
      * (e.g., code coverage, software metrics, and mutation coverage) usually contain the same files. Since the roots of
      * these results have different names, {@link Node#merge(List)} would not merge them but put them side by side into
-     * a container. Therefore, the files of all results are merged by their path. Coverage metrics (e.g., line
+     * a container. Therefore, the files of all results are merged by their path. Paths that are relative to different
+     * folders (e.g., JaCoCo did not find the source files, but the metrics parser did) are matched by the
+     * {@link PathMatcher} first. Coverage metrics (e.g., line
      * coverage) that are reported for the same file by several results are logged as errors, for the software metrics
      * the worse value is used silently (e.g., the cyclomatic complexity is reported by JaCoCo and by the metrics
      * parser).
@@ -63,20 +69,58 @@ public class CoverageMetricsProvider extends MetricsProvider {
      */
     @Override
     public Node createTree(final Run<?, ?> run, final FilteredLog log) {
+        var results = run.getActions(CoverageBuildAction.class).stream()
+                .map(action -> action.getResult().getAllFileNodes())
+                .toList();
+        var matcher = new PathMatcher(results.stream()
+                .map(filesOfResult -> filesOfResult.stream().map(this::getPath).collect(Collectors.toSet()))
+                .toList());
+
         Map<String, FileNode> files = new TreeMap<>();
         Map<String, String> packages = new HashMap<>();
-        for (CoverageBuildAction action : run.getActions(CoverageBuildAction.class)) {
-            for (FileNode file : action.getResult().getAllFileNodes()) {
-                var path = StringUtils.defaultIfBlank(file.getRelativePath(), file.getName());
-                packages.putIfAbsent(path, file.getParentName());
-                files.merge(path, (FileNode) file.copyTree(), (existing, added) -> merge(existing, added, log));
+        int mapped = 0;
+        int prefixed = 0;
+        for (int result = 0; result < results.size(); result++) {
+            Map<String, String> mappings = new TreeMap<>();
+            for (FileNode file : results.get(result)) {
+                var original = getPath(file);
+                var path = matcher.match(result, original, log);
+                if (!path.equals(original)) {
+                    mappings.put(original, path);
+                }
             }
+            mapped += mappings.size();
+            var prefix = PathPrefix.find(mappings);
+            for (FileNode file : results.get(result)) {
+                var original = getPath(file);
+                var path = mappings.getOrDefault(original, original);
+                if (prefix.isPresent() && !mappings.containsKey(original)) {
+                    path = prefix.get() + original;
+                    prefixed++;
+                }
+                var copy = (FileNode) file.copyTree();
+                copy.setRelativePath(TreeString.valueOf(path));
+                packages.putIfAbsent(path, file.getParentName());
+                files.merge(path, copy, (existing, added) -> merge(existing, added, log));
+            }
+        }
+        if (mapped > 0) {
+            log.logInfo("mapped %d paths to the paths of other coverage results", mapped);
+        }
+        if (prefixed > 0) {
+            log.logInfo("added the source folder to the %d other paths of these coverage results", prefixed);
         }
 
         var root = new ModuleNode(getDisplayName());
         files.forEach(
                 (path, file) -> root.findOrCreatePackageNode(packages.get(path)).addChild(file));
         return root;
+    }
+
+    // Coverage results use different root folders for their paths (e.g., the software metrics might contain paths
+    // relative to the workspace, while JaCoCo uses paths relative to the source folder)
+    private String getPath(final FileNode file) {
+        return StringUtils.defaultIfBlank(file.getRelativePath(), file.getName());
     }
 
     private FileNode merge(final FileNode existing, final FileNode added, final FilteredLog log) {
