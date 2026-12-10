@@ -7,20 +7,25 @@ import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
-import io.jenkins.plugins.forensics.miner.CommitStatistics;
+import io.jenkins.plugins.forensics.miner.CommitDiffItem;
 import io.jenkins.plugins.forensics.miner.FileStatistics;
 import io.jenkins.plugins.forensics.miner.ForensicsBuildAction;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.metrics.model.PathNormalizer;
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
  * Provides the metrics of the forensics plugins: the number of authors and commits and the code churn of each file.
- * The root of the tree contains the number of distinct authors and commits of the project.
+ * The number of distinct authors and commits of the project and its folders are provided as folder values.
  * The paths of the files are relative to the root of the repository, so the repository needs to be checked out into
  * the root of the workspace.
  *
@@ -50,27 +55,65 @@ public class ForensicsMetricsProvider extends MetricsProvider {
     @Override
     public Node createTree(final Run<?, ?> run, final FilteredLog log) {
         var root = new ModuleNode(getDisplayName());
-        var files = run.getActions(ForensicsBuildAction.class).stream()
-                .map(ForensicsBuildAction::getResult)
-                .flatMap(statistics -> statistics.getFileStatistics().stream())
-                .toList();
-        files.stream().map(this::createFile).forEach(root::addChild);
-        if (!files.isEmpty()) {
-            addProjectValues(root, files);
-        }
+        getFileStatistics(run).stream().map(this::createFile).forEach(root::addChild);
         return root;
     }
 
-    // A commit or author is part of the statistics of every changed file, so the values of the project are computed
-    // from the distinct commits of all files
-    private void addProjectValues(final ModuleNode root, final List<FileStatistics> files) {
-        var commits = files.stream()
-                .map(FileStatistics::getCommits)
-                .flatMap(Collection::stream)
+    /**
+     * Computes the number of distinct authors and commits of the project and of each folder. A commit or author is
+     * part of the statistics of every changed file, so these values are not the sum of the values of the files.
+     *
+     * @param run the build to get the metrics for
+     * @param paths the relative paths of the files of the tree mapped to their paths in the aggregated tree
+     * @param log the logger for messages and errors
+     * @return the values of the folders
+     */
+    @Override
+    public FolderValues createFolderValues(
+            final Run<?, ?> run, final Map<String, String> paths, final FilteredLog log) {
+        Map<String, Set<String>> commits = new HashMap<>();
+        Map<String, Set<String>> authors = new HashMap<>();
+        for (FileStatistics statistics : getFileStatistics(run)) {
+            Optional.ofNullable(paths.get(normalizer.normalize(statistics.getFileName())))
+                    .map(this::getFolders)
+                    .orElse(List.of())
+                    .forEach(folder -> addCommits(
+                            statistics.getCommits(),
+                            commits.computeIfAbsent(folder, key -> new HashSet<>()),
+                            authors.computeIfAbsent(folder, key -> new HashSet<>())));
+        }
+        Map<String, List<Value>> values = new HashMap<>();
+        commits.forEach((folder, ids) -> values.put(
+                folder,
+                List.of(new Value(Metric.AUTHORS, authors.get(folder).size()), new Value(Metric.COMMITS, ids.size()))));
+        return new FolderValues(values);
+    }
+
+    private void addCommits(
+            final List<CommitDiffItem> commitsOfFile, final Set<String> commits, final Set<String> authors) {
+        for (CommitDiffItem commit : commitsOfFile) {
+            commits.add(commit.getId());
+            authors.add(commit.getAuthor());
+        }
+    }
+
+    // Returns the root and all parent folders of the specified file
+    private List<String> getFolders(final String path) {
+        List<String> folders = new ArrayList<>();
+        folders.add(FolderValues.ROOT);
+        int index = path.indexOf('/');
+        while (index > 0) {
+            folders.add(path.substring(0, index));
+            index = path.indexOf('/', index + 1);
+        }
+        return folders;
+    }
+
+    private List<FileStatistics> getFileStatistics(final Run<?, ?> run) {
+        return run.getActions(ForensicsBuildAction.class).stream()
+                .map(ForensicsBuildAction::getResult)
+                .flatMap(statistics -> statistics.getFileStatistics().stream())
                 .toList();
-        var statistics = new CommitStatistics(commits);
-        root.addValue(new Value(Metric.AUTHORS, statistics.getAuthorCount()));
-        root.addValue(new Value(Metric.COMMITS, statistics.getCommitCount()));
     }
 
     private FileNode createFile(final FileStatistics statistics) {

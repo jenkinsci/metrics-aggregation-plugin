@@ -20,6 +20,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -83,18 +84,25 @@ class MetricsAggregatorTest {
     }
 
     @Test
-    void shouldCopyValuesOfProjectFromRootsOfProviders() {
-        var warnings = new ModuleNode("warnings");
-        warnings.addChild(createFile("src/A.java", new Value(Metric.WARNINGS, 1)));
-        var forensics = new ModuleNode("forensics");
-        forensics.addChild(createFile("src/A.java", new Value(Metric.AUTHORS, 2)));
-        forensics.addChild(createFile("src/B.java", new Value(Metric.AUTHORS, 2)));
-        forensics.addValue(new Value(Metric.AUTHORS, 3));
+    void shouldPassMappedPathsToProvidersAndUseTheirFolderValues() {
+        var warnings = createProvider("Warnings", createTree("module/src/A.java", new Value(Metric.WARNINGS, 1)));
+        var forensics = createProvider("Forensics", createTree("src/A.java", new Value(Metric.AUTHORS, 2)));
+        var folderValues = new FolderValues(Map.of(
+                FolderValues.ROOT,
+                List.of(new Value(Metric.AUTHORS, 3)),
+                "module",
+                List.of(new Value(Metric.AUTHORS, 2))));
+        when(forensics.createFolderValues(any(), any(), any())).thenReturn(folderValues);
+        var jenkins = mock(JenkinsFacade.class);
+        when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(List.of(warnings, forensics));
 
-        var aggregated = new MetricsAggregator().aggregate(PROJECT, List.of(warnings, forensics), createLog());
+        var aggregation = new MetricsAggregator(jenkins).aggregate(createRun(), createLog());
 
-        assertThat(aggregated.getValues()).containsExactly(new Value(Metric.AUTHORS, 3));
-        assertThat(aggregated.getValue(Metric.AUTHORS)).contains(new Value(Metric.AUTHORS, 3));
+        verify(warnings).createFolderValues(any(), eq(Map.of("module/src/A.java", "module/src/A.java")), any());
+        verify(forensics).createFolderValues(any(), eq(Map.of("src/A.java", "module/src/A.java")), any());
+        assertThat(aggregation.folderValues().getValue("module", Metric.AUTHORS))
+                .contains(new Value(Metric.AUTHORS, 2));
+        assertThat(aggregation.tree().getValues()).containsExactly(new Value(Metric.AUTHORS, 3));
     }
 
     @Test
@@ -193,7 +201,7 @@ class MetricsAggregatorTest {
         when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(List.of(warnings, forensics));
 
         var aggregator = new MetricsAggregator(jenkins);
-        var aggregated = aggregator.aggregate(createRun(), log);
+        var aggregated = aggregator.aggregate(createRun(), log).tree();
 
         assertThat(aggregator.getProviders()).containsExactly(warnings, forensics);
         assertThat(aggregated).hasName(PROJECT);
@@ -395,6 +403,7 @@ class MetricsAggregatorTest {
         when(provider.getDisplayName()).thenReturn(name);
         when(provider.getProvidedMetrics()).thenReturn(Set.of());
         when(provider.createTree(any(), any())).thenReturn(tree);
+        when(provider.createFolderValues(any(), any(), any())).thenReturn(new FolderValues());
         return provider;
     }
 

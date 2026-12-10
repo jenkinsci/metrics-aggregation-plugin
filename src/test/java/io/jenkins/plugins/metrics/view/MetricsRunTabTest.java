@@ -10,6 +10,8 @@ import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Run;
+import io.jenkins.plugins.metrics.model.Aggregation;
+import io.jenkins.plugins.metrics.model.FolderValues;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import java.util.List;
@@ -66,7 +68,7 @@ class MetricsRunTabTest {
             FilteredLog log = invocation.getArgument(1);
             log.logInfo("-> Warnings: 1 files");
             log.logError("Path conflict");
-            return createTree();
+            return new Aggregation(createTree(), new FolderValues());
         });
         var tab = new MetricsRunTab(mock(Run.class), aggregator);
 
@@ -130,7 +132,7 @@ class MetricsRunTabTest {
 
     private MetricsAggregator createAggregator(final ModuleNode tree) {
         var aggregator = mock(MetricsAggregator.class);
-        when(aggregator.aggregate(any(Run.class), any())).thenReturn(tree);
+        when(aggregator.aggregate(any(Run.class), any())).thenReturn(new Aggregation(tree, new FolderValues()));
         return aggregator;
     }
 
