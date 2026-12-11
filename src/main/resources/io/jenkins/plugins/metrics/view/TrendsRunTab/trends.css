@@ -111,6 +111,17 @@
     color: var(--text-color-secondary);
 }
 
+.trends-builds {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.trends-builds .jenkins-input {
+    width: 6em;
+}
+
 /* Edit mode: tools in the header of the tiles, draggable tiles, and the list of the available charts */
 .trends-edit-only {
     display: none !important;

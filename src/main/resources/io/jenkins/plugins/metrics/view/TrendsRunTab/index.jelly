@@ -7,6 +7,10 @@
     <st:adjunct includes="io.jenkins.plugins.echarts"/>
 
     <l:app-bar title="${it.displayName}">
+      <div class="trends-builds" tooltip="${%builds-tooltip}">
+        <label for="trends-builds">${%builds-title}:</label>
+        <input id="trends-builds" class="jenkins-input" type="number" min="2" step="1"/>
+      </div>
       <button type="button" id="trends-reset" class="jenkins-button jenkins-button--tertiary trends-edit-only">
         <l:icon src="symbol-refresh-outline plugin-ionicons-api"/>
         ${%reset}

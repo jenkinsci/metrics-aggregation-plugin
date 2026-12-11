@@ -9,7 +9,9 @@
 (function () {
     const STORAGE_KEY = 'jenkins-metrics-aggregation-trends-layout';
     const LEGEND_STORAGE_KEY = 'jenkins-metrics-aggregation-trends-legend-';
-    const CHART_CONFIGURATION = JSON.stringify({numberOfBuilds: 50, numberOfDays: 0, buildAsDomain: true});
+    const BUILDS_STORAGE_KEY = 'jenkins-metrics-aggregation-trends-builds';
+    const DEFAULT_NUMBER_OF_BUILDS = 50;
+    const MIN_NUMBER_OF_BUILDS = 2;
     const SIZE_LABELS = {SMALL: '1×1', WIDE: '2×1', LARGE: '2×2'};
 
     const dashboard = document.getElementById('trends-dashboard');
@@ -57,6 +59,29 @@
         catch (e) {
             // ignore: storage is only a convenience
         }
+    }
+
+    function readNumberOfBuilds() {
+        try {
+            const stored = parseInt(localStorage.getItem(BUILDS_STORAGE_KEY), 10);
+            return isNaN(stored) || stored < MIN_NUMBER_OF_BUILDS ? DEFAULT_NUMBER_OF_BUILDS : stored;
+        }
+        catch (e) {
+            return DEFAULT_NUMBER_OF_BUILDS;
+        }
+    }
+
+    function storeNumberOfBuilds(numberOfBuilds) {
+        try {
+            localStorage.setItem(BUILDS_STORAGE_KEY, String(numberOfBuilds));
+        }
+        catch (e) {
+            // ignore: storage is only a convenience
+        }
+    }
+
+    function getChartConfiguration() {
+        return JSON.stringify({numberOfBuilds: readNumberOfBuilds(), numberOfDays: 0, buildAsDomain: true});
     }
 
     function isValidSize(size) {
@@ -299,7 +324,7 @@
         charts.set(id, chart);
         chart.showLoading();
 
-        trendsProxy.getTrendModel(id, CHART_CONFIGURATION, function (response) {
+        trendsProxy.getTrendModel(id, getChartConfiguration(), function (response) {
             if (charts.get(id) !== chart) {
                 return; // the tile has been rendered again in the meantime
             }
@@ -407,6 +432,18 @@
             element.draggable = editing;
         });
     }
+
+    const buildsInput = document.getElementById('trends-builds');
+    buildsInput.value = readNumberOfBuilds();
+    buildsInput.addEventListener('change', () => {
+        const numberOfBuilds = parseInt(buildsInput.value, 10);
+        if (isNaN(numberOfBuilds) || numberOfBuilds < MIN_NUMBER_OF_BUILDS) {
+            buildsInput.value = readNumberOfBuilds();
+            return;
+        }
+        storeNumberOfBuilds(numberOfBuilds);
+        render();
+    });
 
     document.getElementById('trends-edit').addEventListener('click', toggleEditMode);
     document.getElementById('trends-reset').addEventListener('click', resetLayout);
