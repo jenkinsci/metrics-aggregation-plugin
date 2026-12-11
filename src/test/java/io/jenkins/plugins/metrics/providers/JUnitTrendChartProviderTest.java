@@ -3,8 +3,10 @@ package io.jenkins.plugins.metrics.providers;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import edu.hm.hafner.echarts.ChartModelConfiguration;
 import hudson.model.Run;
 import hudson.tasks.test.AbstractTestResultAction;
+import hudson.tasks.test.TestResult;
 import io.jenkins.plugins.metrics.model.TileSize;
 import org.junit.jupiter.api.Test;
 
@@ -28,20 +30,67 @@ class JUnitTrendChartProviderTest {
     }
 
     @Test
-    void shouldCreateChartOfTestResults() {
+    void shouldCreateChartsOfTestResultsAndDuration() {
+        var charts = new JUnitTrendChartProvider().createCharts(createRun(createAction()));
+
+        assertThat(charts).hasSize(2);
+        assertThat(charts.get(0)).satisfies(chart -> {
+            assertThat(chart.getId()).isEqualTo("tests");
+            assertThat(chart.getDisplayName()).isEqualTo(Messages.JUnit_testResults());
+            assertThat(chart.getDefaultSize()).isEqualTo(TileSize.SMALL);
+            assertThat(chart.isVisibleByDefault()).isTrue();
+            assertThat(chart.getUrl()).contains("testReport");
+        });
+        assertThat(charts.get(1)).satisfies(chart -> {
+            assertThat(chart.getId()).isEqualTo("duration");
+            assertThat(chart.getDisplayName()).isEqualTo(Messages.JUnit_testDuration());
+            assertThat(chart.getDefaultSize()).isEqualTo(TileSize.SMALL);
+            assertThat(chart.isVisibleByDefault()).isFalse();
+            assertThat(chart.getUrl()).contains("testReport");
+        });
+    }
+
+    @Test
+    void shouldCreateModelOfDuration() {
+        var action = createAction();
+        var testResult = mock(TestResult.class);
+        when(testResult.getDuration()).thenReturn(42.5f);
+        when(testResult.getPassCount()).thenReturn(3);
+        doReturn(testResult).when(action).getResult();
+        var run = createRun(action);
+        when(run.getNumber()).thenReturn(7);
+        when(run.getDisplayName()).thenReturn("#7");
+        action.run = run;
+
+        var duration = new JUnitTrendChartProvider().createCharts(run).get(1);
+
+        assertThat(duration.createModel(new ChartModelConfiguration()))
+                .contains("\"Seconds\"")
+                .contains("[42]")
+                .contains("\"#7\"");
+    }
+
+    @Test
+    void shouldSkipResultsThatAreNoTestObjects() {
+        var action = createAction();
+        doReturn("no test object").when(action).getResult();
+        var run = createRun(action);
+        action.run = run;
+
+        var duration = new JUnitTrendChartProvider().createCharts(run).get(1);
+
+        assertThat(duration.createModel(new ChartModelConfiguration())).doesNotContain("Seconds");
+    }
+
+    private AbstractTestResultAction<?> createAction() {
         AbstractTestResultAction<?> action = mock(AbstractTestResultAction.class);
         when(action.getUrlName()).thenReturn("testReport");
+        return action;
+    }
+
+    private Run<?, ?> createRun(final AbstractTestResultAction<?> action) {
         Run<?, ?> run = mock(Run.class);
         when(run.getAction(AbstractTestResultAction.class)).thenReturn(action);
-
-        assertThat(new JUnitTrendChartProvider().createCharts(run))
-                .singleElement()
-                .satisfies(chart -> {
-                    assertThat(chart.getId()).isEqualTo("tests");
-                    assertThat(chart.getDisplayName()).isEqualTo(Messages.JUnit_testResults());
-                    assertThat(chart.getDefaultSize()).isEqualTo(TileSize.SMALL);
-                    assertThat(chart.isVisibleByDefault()).isTrue();
-                    assertThat(chart.getUrl()).contains("testReport");
-                });
+        return run;
     }
 }
