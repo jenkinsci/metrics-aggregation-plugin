@@ -29,18 +29,10 @@
 
     /* a single column cannot hold tiles that span two columns */
     .trends-grid .trends-tile {
-        grid-column: span 1 !important;
-    }
-}
-
-.trends-tile {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 0.6rem 0.8rem;
-    border-radius: var(--form-input-border-radius, 10px);
-    background: var(--card-background, var(--background));
-    border: var(--card-border-width, 1px) solid var(--card-border-color, var(--input-border));
+    margin: 0;
 }
 
 .trends-tile[data-size="SMALL"] {
@@ -59,34 +51,32 @@
 }
 
 .trends-tile__header {
-    display: flex;
-    align-items: center;
+    min-width: 0;
     gap: 0.4rem;
-    min-height: 1.8rem;
+}
+
+.trends-tile__link {
+    min-width: 0;
+    gap: 0.4rem;
 }
 
 .trends-tile__title {
-    flex: 1;
-    min-width: 0;
     overflow: hidden;
-    font-weight: var(--font-bold-weight, 600);
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
-.trends-tile__title a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.trends-tile__title a:hover {
-    text-decoration: underline;
-}
-
+/* the provider is shown in the edit mode only, otherwise the title of the chart is sufficient */
 .trends-tile__group {
+    display: none;
     color: var(--text-color-secondary);
     font-weight: normal;
     font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.trends-editing .trends-tile__group {
+    display: inline;
 }
 
 .trends-tile__chart {
@@ -94,7 +84,7 @@
     min-height: 0;
 }
 
-.trends-tile__tools {
+.trends-tile .trends-tile__tools {
     display: none;
     gap: 0.2rem;
 }
@@ -124,7 +114,7 @@
     display: revert !important;
 }
 
-.trends-editing .trends-tile__tools {
+.trends-editing .trends-tile .trends-tile__tools {
     display: flex;
 }
 

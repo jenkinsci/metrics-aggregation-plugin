@@ -97,36 +97,46 @@
         return dashboard.dataset['label' + size.charAt(0) + size.slice(1).toLowerCase()] || size;
     }
 
+    function createChevron() {
+        const template = document.getElementById('trends-chevron');
+        return template.content.firstElementChild.cloneNode(true);
+    }
+
     function createTile(entry) {
         const tile = tilesById.get(entry.id);
 
         const element = document.createElement('div');
-        element.className = 'trends-tile';
+        element.className = 'jenkins-card trends-tile';
         element.dataset.id = entry.id;
         element.dataset.size = entry.size;
 
         const header = document.createElement('div');
-        header.className = 'trends-tile__header';
+        header.className = 'jenkins-card__title trends-tile__header';
 
-        const title = document.createElement('div');
+        const title = document.createElement('span');
         title.className = 'trends-tile__title';
-        title.title = tile.group + ': ' + tile.title;
-        let titleText = title;
-        if (tile.url) {
-            titleText = document.createElement('a');
-            titleText.href = dashboard.dataset.buildUrl + tile.url;
-            titleText.title = dashboard.dataset.labelDetails;
-            title.appendChild(titleText);
-        }
-        titleText.appendChild(document.createTextNode(tile.title + ' '));
+        title.title = tile.title;
+        title.textContent = tile.title;
         const group = document.createElement('span');
         group.className = 'trends-tile__group';
         group.textContent = tile.group;
-        titleText.appendChild(group);
-        header.appendChild(title);
+        if (tile.url) {
+            const link = document.createElement('a');
+            link.className = 'jenkins-card__title-link jenkins-card__reveal trends-tile__link';
+            link.href = dashboard.dataset.buildUrl + tile.url;
+            link.title = dashboard.dataset.labelDetails;
+            link.appendChild(title);
+            link.appendChild(group);
+            link.appendChild(createChevron());
+            header.appendChild(link);
+        }
+        else {
+            header.appendChild(title);
+            header.appendChild(group);
+        }
 
         const tools = document.createElement('div');
-        tools.className = 'trends-tile__tools';
+        tools.className = 'jenkins-card__controls trends-tile__tools';
         model.sizes.forEach(size => {
             const button = createButton(SIZE_LABELS[size.name] || size.name, getSizeTitle(size.name), () => {
                 findEntry(entry.id).size = size.name;
@@ -145,7 +155,7 @@
         element.appendChild(header);
 
         const chart = document.createElement('div');
-        chart.className = 'trends-tile__chart';
+        chart.className = 'jenkins-card__content trends-tile__chart';
         element.appendChild(chart);
 
         registerDragAndDrop(element);
@@ -274,7 +284,8 @@
             echartsJenkinsApi.fixEmphasis(chartModel);
             chart.setOption(createOptions(chartModel, element.dataset.size), true);
             chart.getZr().on('click', event => {
-                if (!isEditing()) {
+                // only clicks into the grid open a build: clicks on the legend select the visible series
+                if (!isEditing() && chart.containPixel('grid', [event.offsetX, event.offsetY])) {
                     openBuild(chart, chartModel, tile, event);
                 }
             });
@@ -304,6 +315,14 @@
         charts.clear();
     }
 
+    function addTile(id) {
+        const entry = findEntry(id);
+        entry.visible = true;
+        layout = layout.filter(element => element !== entry).concat(entry);
+        storeLayout();
+        render();
+    }
+
     function renderAvailableCharts() {
         const container = document.getElementById('trends-available-groups');
         container.replaceChildren();
@@ -330,13 +349,7 @@
                 const label = document.createElement('span');
                 label.textContent = tile.title;
                 item.appendChild(label);
-                item.appendChild(createButton('+', dashboard.dataset.labelAdd, function () {
-                    const entry = findEntry(tile.id);
-                    entry.visible = true;
-                    layout = layout.filter(element => element !== entry).concat(entry);
-                    storeLayout();
-                    render();
-                }));
+                item.appendChild(createButton('+', dashboard.dataset.labelAdd, () => addTile(tile.id)));
                 group.appendChild(item);
             });
             container.appendChild(group);

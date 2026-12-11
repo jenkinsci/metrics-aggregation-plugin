@@ -14,8 +14,11 @@ import io.jenkins.plugins.metrics.model.TileSize;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -24,7 +27,9 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 /**
  * Provides the trend charts of the coverage plugin. For each coverage result of a build, there is a chart with all
  * coverage metrics (and other percentages, e.g., the test success rate) and a small chart for each absolute metric
- * (e.g., the lines of code or the complexity).
+ * (e.g., the lines of code or the complexity). If an absolute metric is reported by several results (e.g., the lines of
+ * code are reported by JaCoCo and by the metrics parser), there is only one chart for this metric: the result without
+ * coverage (i.e., the result of the software metrics) wins.
  *
  * @author Ullrich Hafner
  */
@@ -53,47 +58,53 @@ public class CoverageTrendChartProvider extends TrendChartProvider {
 
     @Override
     public List<TrendChartDefinition> createCharts(final Run<?, ?> run) {
+        var actions = run.getActions(CoverageBuildAction.class);
+
         List<TrendChartDefinition> charts = new ArrayList<>();
-        for (CoverageBuildAction action : run.getActions(CoverageBuildAction.class)) {
-            charts.addAll(createCharts(action));
-        }
+        actions.stream()
+                .map(this::createCoverageChart)
+                .flatMap(Optional::stream)
+                .forEach(charts::add);
+
+        Map<Metric, CoverageBuildAction> metrics = new EnumMap<>(Metric.class);
+        actions.stream()
+                .sorted(Comparator.comparing(CoverageBuildAction::hasCoverage)) // results without coverage win
+                .forEach(action -> getMetrics(action).stream()
+                        .filter(metric -> !isPercentage(metric))
+                        .filter(metric -> !IGNORED_METRICS.contains(metric))
+                        .forEach(metric -> metrics.putIfAbsent(metric, action)));
+        metrics.forEach((metric, action) -> charts.add(createMetricChart(action, metric)));
+
         return charts;
     }
 
-    private List<TrendChartDefinition> createCharts(final CoverageBuildAction action) {
-        var metrics = action.getAllValues(Baseline.PROJECT).stream()
+    private Set<Metric> getMetrics(final CoverageBuildAction action) {
+        return action.getAllValues(Baseline.PROJECT).stream()
                 .map(Value::getMetric)
                 .filter(metric -> !metric.isContainer())
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Metric.class)));
-        var urlName = action.getUrlName();
-        var history = createHistory(action);
-
-        List<TrendChartDefinition> charts = new ArrayList<>();
-        var percentages = metrics.stream()
-                .filter(CoverageTrendChartProvider::isPercentage)
-                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Metric.class)));
-        if (percentages.stream().anyMatch(Metric::isCoverage)) {
-            charts.add(new TrendChartDefinition(
-                            urlName,
-                            action.getDisplayName(),
-                            configuration -> new CoverageTrendChart(
-                                            percentages, false, true, MetricAggregation.getDefault())
-                                    .create(history, configuration))
-                    .withSize(TileSize.WIDE)
-                    .withUrl(urlName));
-        }
-        metrics.stream()
-                .filter(metric -> !isPercentage(metric))
-                .filter(metric -> !IGNORED_METRICS.contains(metric))
-                .map(metric -> createMetricChart(action, metric, history))
-                .forEach(charts::add);
-        return charts;
     }
 
-    private TrendChartDefinition createMetricChart(
-            final CoverageBuildAction action,
-            final Metric metric,
-            final BuildActionIterable<CoverageBuildAction, CoverageStatistics> history) {
+    private Optional<TrendChartDefinition> createCoverageChart(final CoverageBuildAction action) {
+        var percentages = getMetrics(action).stream()
+                .filter(CoverageTrendChartProvider::isPercentage)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Metric.class)));
+        if (percentages.stream().noneMatch(Metric::isCoverage)) {
+            return Optional.empty();
+        }
+        var history = createHistory(action);
+        return Optional.of(new TrendChartDefinition(
+                        action.getUrlName(),
+                        action.getDisplayName(),
+                        configuration -> new CoverageTrendChart(
+                                        percentages, false, true, MetricAggregation.getDefault())
+                                .create(history, configuration))
+                .withSize(TileSize.WIDE)
+                .withUrl(action.getUrlName()));
+    }
+
+    private TrendChartDefinition createMetricChart(final CoverageBuildAction action, final Metric metric) {
+        var history = createHistory(action);
         var chart = new TrendChartDefinition(
                         action.getUrlName() + "." + metric.name(),
                         metric.getDisplayName(),

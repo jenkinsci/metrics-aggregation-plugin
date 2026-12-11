@@ -18,7 +18,8 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 /**
  * Provides the trend charts of the warnings plugin. If a build has the results of several static analysis tools, there
  * is a chart with the warnings of all tools by severity. For each tool, there is a small chart with its warnings by
- * severity and a chart with the new and fixed warnings (hidden by default).
+ * severity and a chart with the new and fixed warnings. Only one chart is shown by default: the chart of all tools, or
+ * the chart of the tool if there is only one tool. The other charts can be added by the user.
  *
  * @author Ullrich Hafner
  */
@@ -54,11 +55,16 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
         }
         for (ResultAction action : actions) {
             var history = createHistory(run, action);
-            charts.add(new TrendChartDefinition(
+            var severities = new TrendChartDefinition(
                             action.getId(),
                             action.getName(),
                             configuration -> new SeverityTrendChart().create(history, configuration))
-                    .withUrl(action.getUrlName()));
+                    .withUrl(action.getUrlName());
+            if (actions.size() == 1) {
+                charts.add(severities.withSize(TileSize.WIDE));
+            } else {
+                charts.add(severities.hiddenByDefault());
+            }
             charts.add(new TrendChartDefinition(
                             action.getId() + NEW_VERSUS_FIXED_SUFFIX,
                             Messages.Warnings_newVersusFixed(action.getName()),

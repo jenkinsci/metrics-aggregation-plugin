@@ -35,7 +35,7 @@ class WarningsTrendChartProviderTest {
 
         assertThat(charts).extracting(TrendChartDefinition::getId).containsExactly("spotbugs", "spotbugs.new-fixed");
         assertThat(charts.get(0).getDisplayName()).isEqualTo("SpotBugs");
-        assertThat(charts.get(0).getDefaultSize()).isEqualTo(TileSize.SMALL);
+        assertThat(charts.get(0).getDefaultSize()).isEqualTo(TileSize.WIDE);
         assertThat(charts.get(0).isVisibleByDefault()).isTrue();
         assertThat(charts.get(0).getUrl()).contains("spotbugs");
         assertThat(charts.get(1).getDisplayName()).isEqualTo(Messages.Warnings_newVersusFixed("SpotBugs"));
@@ -54,6 +54,10 @@ class WarningsTrendChartProviderTest {
         assertThat(charts.get(0).getDisplayName()).isEqualTo(Messages.Warnings_allTools());
         assertThat(charts.get(0).getDefaultSize()).isEqualTo(TileSize.WIDE);
         assertThat(charts.get(0).getUrl()).isEmpty();
+        assertThat(charts.get(0).isVisibleByDefault()).isTrue();
+        assertThat(charts.subList(1, charts.size()))
+                .allSatisfy(chart -> assertThat(chart.isVisibleByDefault()).isFalse());
+        assertThat(charts.get(1).getDefaultSize()).isEqualTo(TileSize.SMALL);
     }
 
     private Run<?, ?> createRun(final ResultAction... actions) {

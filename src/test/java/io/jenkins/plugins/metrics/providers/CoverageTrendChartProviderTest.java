@@ -65,6 +65,20 @@ class CoverageTrendChartProviderTest {
     }
 
     @Test
+    void shouldPreferAbsoluteMetricsOfResultWithoutCoverage() {
+        var coverage = createAction("coverage", createCoverage(Metric.LINE), new Value(Metric.LOC, 100));
+        when(coverage.hasCoverage()).thenReturn(true);
+        var metrics = createAction("metrics", new Value(Metric.LOC, 120), new Value(Metric.NCSS, 80));
+
+        var charts = new CoverageTrendChartProvider().createCharts(createRun(coverage, metrics));
+
+        assertThat(charts)
+                .extracting(TrendChartDefinition::getId)
+                .containsExactly("coverage", "metrics.LOC", "metrics.NCSS");
+        assertThat(charts.get(1).getUrl()).contains("metrics");
+    }
+
+    @Test
     void shouldSkipCoverageChartWithoutCoverage() {
         var action = createAction("metrics", new Value(Metric.CYCLOMATIC_COMPLEXITY, 10));
 

@@ -28,6 +28,9 @@
          data-label-remove="${%remove}"
          data-label-add="${%add}"
          data-label-details="${%details}">
+      <template id="trends-chevron">
+        <l:icon src="symbol-chevron-forward"/>
+      </template>
       <div id="trends-grid" class="trends-grid"/>
       <p id="trends-empty" class="trends-empty jenkins-hidden">${%empty}</p>
 
