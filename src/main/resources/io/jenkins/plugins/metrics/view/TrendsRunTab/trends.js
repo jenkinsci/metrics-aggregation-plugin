@@ -155,7 +155,8 @@
         element.appendChild(header);
 
         const chart = document.createElement('div');
-        chart.className = 'jenkins-card__content trends-tile__chart';
+        // no 'jenkins-card__content': Jenkins hides empty card contents, so ECharts would get a size of 0x0
+        chart.className = 'trends-tile__chart';
         element.appendChild(chart);
 
         registerDragAndDrop(element);
@@ -302,7 +303,7 @@
 
     const resizeObserver = new ResizeObserver(entries => {
         entries.forEach(entry => {
-            const chart = charts.get(entry.target.dataset.id);
+            const chart = charts.get(entry.target.closest('.trends-tile').dataset.id);
             if (chart) {
                 chart.resize();
             }
@@ -368,7 +369,7 @@
             element.draggable = isEditing();
             grid.appendChild(element);
             observer.observe(element);
-            resizeObserver.observe(element);
+            resizeObserver.observe(element.querySelector('.trends-tile__chart'));
         });
         renderAvailableCharts();
     }
