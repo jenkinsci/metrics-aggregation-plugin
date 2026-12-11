@@ -42,8 +42,6 @@ The start page of the tab summarizes the metrics of the whole project in cards:
 - One card for each plugin with file metrics (e.g., warnings, authors, commits, code churn): the total value, the
   number of affected files, and the worst file.
 
-If there were errors while aggregating the metrics, the overview shows a link to the log messages.
-
 #### Treemap
 
 ![Treemap](images/treemap.png)
@@ -85,6 +83,7 @@ search for files.
 The log shows the information and error messages of the aggregation: the number of files of each plugin, and the
 paths that have been mapped to the paths of other plugins (see below). Errors are, e.g., files with the same path in
 several modules, or a coverage metric of a file that is reported by several coverage results.
+If there were errors, the side panel shows their number as a red badge of the log messages.
 
 ### Trends tab
 
