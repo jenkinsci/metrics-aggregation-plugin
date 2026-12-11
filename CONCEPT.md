@@ -1,10 +1,10 @@
 # Konzept: Neues metrics-aggregation-plugin
 
-Stand: 10. Dezember 2026
+Stand: 11. Dezember 2026
 
 ## Ziel
 
-Das veraltete metrics-aggregation-plugin (entstanden aus der Masterarbeit von Andreas Pabst, siehe `Masterarbeit_Andreas_Pabst.pdf`) wird komplett neu geschrieben. Es sammelt Metriken aus anderen Jenkins-Plugins (Coverage, Warnings, Forensics, später JUnit) und stellt sie gemeinsam im Stil des neuen UI des Coverage- und Warnings-Plugins dar.
+Das veraltete metrics-aggregation-plugin (entstanden aus der Masterarbeit von Andreas Pabst, siehe `Masterarbeit_Andreas_Pabst.pdf`) wird komplett neu geschrieben. Es sammelt Metriken aus anderen Jenkins-Plugins (Coverage, Warnings, Forensics, JUnit) und stellt sie gemeinsam im Stil des neuen UI des Coverage- und Warnings-Plugins dar.
 
 Erste Visualisierungen:
 
@@ -68,7 +68,7 @@ Zunächst im Metrics-Plugin selbst, mit optionalen Dependencies und `@OptionalEx
 - Coverage: Node aus `CoverageBuildAction.getResult()` übernehmen (mit oder ohne Coverage-Werte, konfigurierbar).
 - Warnings: alle `ResultAction`s eines Builds → `Report` → nach Datei gruppieren → FileNodes mit WARNINGS/ERRORS. Die Logik aus dem alten `WarningsMetricsProviderFactory` kann als Vorlage dienen.
 - Forensics: `RepositoryStatistics` → FileNodes mit AUTHORS, COMMITS, CODE_CHURN.
-- JUnit: später. Tests hängen an Testklassen, nicht an Produktionsklassen; sinnvoll nur auf Projekt-/Modulebene.
+- JUnit: `TESTS` und `TEST_SUCCESS_RATE` je Testklasse (siehe „JUnit-Provider“, umgesetzt in PR #59).
 
 Regel: Jede Metrik gehört genau einem Provider. Der Provider fasst intern selbst zusammen (z. B. Summe über alle `ResultAction`s). Der Aggregator merged nur Bäume mit disjunkten Metriken und protokolliert Konflikte (der Merge nimmt bei gleicher Metrik den schlechteren Wert, das ist für Zähler aus zwei Quellen falsch).
 
@@ -88,7 +88,7 @@ Branch `aggregation-model`, Draft-PR jenkinsci/metrics-aggregation-plugin#41. Di
 Pakete:
 
 - `model`: `MetricsProvider` (Extension Point wie oben), `MetricsAggregator`, `PathNormalizer`.
-- `providers`: `CoverageMetricsProvider`, `WarningsMetricsProvider`, `ForensicsMetricsProvider`, alle mit `@OptionalExtension(requirePlugins = "coverage" | "warnings-ng" | "forensics-api")` und optionalen Dependencies; `variant` ist deshalb eine Pflicht-Dependency.
+- `providers`: `CoverageMetricsProvider`, `WarningsMetricsProvider`, `JUnitMetricsProvider` und die zugehörigen `TrendChartProvider`, alle mit `@OptionalExtension(requirePlugins = "coverage" | "warnings-ng" | "junit")` und optionalen Dependencies; `variant` ist deshalb eine Pflicht-Dependency. Der `ForensicsMetricsProvider` lag ursprünglich auch hier und ist nach `forensics-api` umgezogen (siehe „Provider in die jeweiligen Plugins umsiedeln“).
 - `view`: `MetricsRunTabFactory`, `MetricsRunTab` (`jenkins.model.Tab`, neue Build-Seite und Legacy-Layout), `MetricsTableModel`.
 
 Details:
@@ -205,17 +205,22 @@ Nachteile und Bedingungen:
 
 Vorgehen: Forensics als Pilot (`forensics-api` enthält `FileStatistics` und die Charts, ein Umzug ersetzt das Öffentlichmachen der Charts). Coverage und Warnings folgen, wenn sich die API im Pilot bewährt hat.
 
-Status (11. Dezember 2026): Pilot vorbereitet. PR #57 entfernt den Forensics-Provider aus dem Metrics-Plugin, jenkinsci/forensics-api-plugin#770 enthält `ForensicsMetricsProvider` und den neuen `ForensicsTrendChartProvider` (Autoren/Commits/Dateien, Dateien, LOC und Churn, hinzugefügte und gelöschte Zeilen pro Repository). #770 muss nach dem Release von #57 dessen Version übernehmen.
+Status: Pilot erledigt (11. Dezember 2026). PR #57 hat den Forensics-Provider aus dem Metrics-Plugin entfernt (Release 2.239), jenkinsci/forensics-api-plugin#770 enthält `ForensicsMetricsProvider` und den neuen `ForensicsTrendChartProvider` (Autoren/Commits/Dateien, Dateien, LOC und Churn, hinzugefügte und gelöschte Zeilen pro Repository), released als forensics-api 4.2001. Coverage und Warnings folgen, wenn sich der Pilot im Betrieb bewährt hat.
 
 ### JUnit-Provider
 
 Die meisten Pipelines nutzen den `junit`-Step und nicht den JUnit-Parser des Coverage-Plugins; Tests fehlen daher bisher fast immer.
 
-- Zuerst als `TrendChartProvider` (bestanden/fehlgeschlagen/übersprungen, Dauer): wenig Aufwand, sofort sichtbar.
-- Danach als `MetricsProvider`, mit offenen Punkten:
-  - Zuständigkeit für `TESTS` und `TEST_SUCCESS_RATE` klären: `CoverageMetricsProvider` beansprucht diese Metriken bereits (alle außer Containern und `FILE_METRIC`). Entweder übernimmt JUnit die Test-Metriken, oder der Aggregator wählt bei Doppelungen eine Quelle.
-  - `TestResultAction` kennt nur Klassennamen (`CaseResult.getClassName()`), keine Quelldateien: `edu.hm.FooTest` → `edu/hm/FooTest.java`, danach `PathMatcher`. Die Werte hängen an Testklassen, nicht an `Foo.java`; die Zuordnung `FooTest` → `Foo` wäre eine Heuristik und kommt vorerst nicht.
-  - Testdauer, fehlgeschlagene und übersprungene Tests fehlen im `Metric`-Enum (Release des coverage-model nötig).
+Umgesetzt in PR #59, der JUnit-Provider bleibt im Metrics-Plugin (Fremd-Plugin):
+
+- `JUnitTrendChartProvider`: der Trend der Testergebnisse des JUnit-Plugins (`TestResultTrendChart`, bestanden/übersprungen/fehlgeschlagen) als 1x1-Kachel, standardmäßig sichtbar, verlinkt auf den Testbericht, erster Provider (Ordinal 0 wie bei den Pills der Build-Historie).
+- `JUnitMetricsProvider`: `TESTS` und `TEST_SUCCESS_RATE` je Testklasse. `TestResultAction` kennt nur Klassennamen: `edu.hm.FooTest` → `edu/hm/FooTest.java`, danach `PathMatcher`; verschachtelte Klassen gehören zur Datei der äußeren Klasse. Die Erfolgsquote ist wie im coverage-model bestanden / ausgeführt, übersprungene Tests zählen nicht. Liefert das Coverage-Plugin die Tests schon (JUnit-Berichte auch mit `recordCoverage` aufgezeichnet), werden die Ergebnisse des JUnit-Plugins übersprungen, sonst zählen die Tests doppelt.
+
+Offen:
+
+- Trend der Testdauer (`TestResultDurationChart`) als weitere Kachel.
+- Die Zuordnung `FooTest` → `Foo` wäre eine Heuristik und kommt vorerst nicht, die Werte hängen an den Testklassen.
+- Testdauer, fehlgeschlagene und übersprungene Tests fehlen im `Metric`-Enum (Release des coverage-model nötig).
 
 ## UI
 
@@ -241,7 +246,7 @@ Ersetzt werden: Paket `model`, `MetricsTreeNode`, `MetricsTableModel`, `JacksonF
 2. coverage-model-api-plugin nach dem Muster von `analysis-model-api-plugin`. Erledigt (`0.86.0-13.v16ea_05ef2429`, Coverage-Plugin `4.3658.v99c44c55d30c`).
 3. Neues Metrics-Plugin: Extension Point, Aggregator mit Pfad-Normalisierung, Provider für Warnings, Forensics und Coverage. Umgesetzt (PR #41); Pfadabgleich über Endungen (Branch `path-matching`).
 4. UI: Overview, Tabelle, Scatter, TreeMap im Coverage-Stil, transient berechnet. Tabelle der Dateien mit Dateifilter und Spaltendialog umgesetzt (PR #41, erstes Release 2.x), Sidepanel und Scatter-Plot (PR #42), TreeMap (PR #44), Overview (Branch `overview`). Später: Upgrade von `data-tables-api` auf DataTables 3 (eigenes Projekt, alle Extensions auf neue Major-Versionen).
-5. Trend-Dashboard: Extension Point `TrendChartProvider` und Kachel-Raster mit den Charts von Warnings und Coverage, Bearbeitungsmodus (Auswahl, Größe, Reihenfolge im `localStorage`). Umgesetzt (Branch `trend-dashboard`).
-6. Forensics-Provider als Pilot nach `forensics-api` umsiedeln (Dateimetriken und Trend-Charts), JUnit-Trend-Charts im Metrics-Plugin.
+5. Trend-Dashboard: Extension Point `TrendChartProvider` und Kachel-Raster mit den Charts von Warnings und Coverage, Bearbeitungsmodus (Auswahl, Größe, Reihenfolge im `localStorage`). Erledigt (PR #53, Feinschliff in #56 und #58).
+6. Forensics-Provider als Pilot nach `forensics-api` umsiedeln (Dateimetriken und Trend-Charts), JUnit-Trend-Charts im Metrics-Plugin. Erledigt (PR #57 und jenkinsci/forensics-api-plugin#770, JUnit als Trend-Chart und Dateimetrik in PR #59).
 7. `HistogramBuckets` nach `echarts-build-trends` verschieben, Histogramm im Insights-Tab mit Filter auf die Tabelle, optional als Kachel.
-8. Danach: persistierender Step, generische Metrik-Trends und Quality Gates, abgeleitete Metriken (CRAP), JUnit als Dateimetrik-Provider, Umzug der Provider von Coverage und Warnings, Migration der Software-Metriken aus dem Coverage-Plugin.
+8. Danach: persistierender Step, generische Metrik-Trends und Quality Gates, abgeleitete Metriken (CRAP), Umzug der Provider von Coverage und Warnings, Migration der Software-Metriken aus dem Coverage-Plugin.

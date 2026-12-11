@@ -138,8 +138,7 @@ The trend charts are currently provided by the JUnit plugin (passed, skipped, an
 (coverage and software metrics), the warnings plugin (warnings by severity, new versus fixed warnings), and the
 forensics plugins (files, lines of code and churn, added and deleted lines, authors and commits).
 
-The providers of the forensics plugins are part of the Forensics API plugin itself, so a version of the Forensics API
-plugin is required that contains these providers. The providers of the coverage and warnings plugins will follow.
+The providers of the forensics plugins are part of the Forensics API plugin itself (since version 4.2001). The providers of the coverage and warnings plugins will follow.
 
 The files of the different plugins are matched by their paths relative to the workspace. Please note:
 
