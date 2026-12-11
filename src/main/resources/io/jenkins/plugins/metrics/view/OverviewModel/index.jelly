@@ -28,13 +28,6 @@
 
       <div class="insights-content insights-overview">
 
-        <j:if test="${it.errorCount gt 0}">
-          <div class="jenkins-alert jenkins-alert-warning insights-overview__errors">
-            <span>${%errors(it.errorCount)}</span>
-            <a href="${rootURL}/${it.object.url}${it.tab.urlName}/log">${%show-log}</a>
-          </div>
-        </j:if>
-
         <j:set var="repositoryCounts" value="${it.repositoryCounts}"/>
         <div class="insights-overview__row">
         <l:card title="${%Files}">

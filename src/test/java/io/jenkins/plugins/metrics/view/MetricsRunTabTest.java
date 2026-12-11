@@ -79,7 +79,9 @@ class MetricsRunTabTest {
         assertThat(log.hasErrors()).isTrue();
         assertThat(log.getInfoMessages()).containsExactly("-> Warnings: 1 files");
         assertThat(log.getErrorMessages()).hasSize(2).endsWith("Path conflict");
-        assertThat(tab.getOverview().getErrorCount()).isEqualTo(1);
+        assertThat(tab.getErrorCount()).isEqualTo(1);
+        assertThat(tab.getErrorBadge().getText()).isEqualTo("1");
+        assertThat(tab.getErrorBadge().getSeverity()).isEqualTo("danger");
         verify(aggregator).aggregate(any(Run.class), any());
     }
 
