@@ -19,6 +19,7 @@ import io.jenkins.plugins.util.JenkinsFacade;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
@@ -34,8 +35,9 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
  * path relative to the workspace if another provider reports the file (e.g., the forensics plugin).
  *
  * <p>
- * If the coverage plugin already reports the tests of the build (i.e., the JUnit reports have been recorded with the
- * coverage plugin as well), the results of the JUnit plugin are skipped: otherwise, the tests would be counted twice.
+ * If another provider already reports the tests of the build (e.g., the JUnit reports have been recorded with the
+ * coverage plugin as well, see {@link MetricsProvider#reportsMetric(Run, Metric)}), the results of the JUnit plugin are
+ * skipped: otherwise, the tests would be counted twice.
  * </p>
  *
  * @author Ullrich Hafner
@@ -43,30 +45,32 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 @OptionalExtension(requirePlugins = "junit")
 public class JUnitMetricsProvider extends MetricsProvider {
     static final String ID = "junit";
-    private static final String COVERAGE_PLUGIN = "coverage";
     private static final String NESTED_CLASS_SEPARATOR = "$";
     private static final String DEFAULT_EXTENSION = ".java";
 
     private final PathNormalizer normalizer = new PathNormalizer();
-    private final Predicate<Run<?, ?>> hasCoverageTests;
+    private final JenkinsFacade jenkins;
 
     /**
      * Creates a new provider.
      */
     public JUnitMetricsProvider() {
-        this(JUnitMetricsProvider::isRecordedByCoverage);
+        this(new JenkinsFacade());
     }
 
     @VisibleForTesting
-    JUnitMetricsProvider(final Predicate<Run<?, ?>> hasCoverageTests) {
+    JUnitMetricsProvider(final JenkinsFacade jenkins) {
         super();
 
-        this.hasCoverageTests = hasCoverageTests;
+        this.jenkins = jenkins;
     }
 
-    // the classes of the coverage plugin must not be loaded if the optional plugin is not installed
-    private static boolean isRecordedByCoverage(final Run<?, ?> run) {
-        return new JenkinsFacade().isPluginInstalled(COVERAGE_PLUGIN) && CoverageMetricsProvider.hasTests(run);
+    // e.g., the coverage plugin reports the tests if the JUnit reports have been recorded with the coverage plugin
+    private Optional<MetricsProvider> findOtherProviderOfTests(final Run<?, ?> run) {
+        return jenkins.getExtensionsFor(MetricsProvider.class).stream()
+                .filter(provider -> !ID.equals(provider.getId()))
+                .filter(provider -> provider.reportsMetric(run, Metric.TESTS))
+                .findFirst();
     }
 
     @Override
@@ -91,8 +95,11 @@ public class JUnitMetricsProvider extends MetricsProvider {
         if (actions.isEmpty()) {
             return root;
         }
-        if (hasCoverageTests.test(run)) {
-            log.logInfo("Skipping the JUnit results: the tests are already reported by the coverage plugin");
+        var other = findOtherProviderOfTests(run);
+        if (other.isPresent()) {
+            log.logInfo(
+                    "Skipping the JUnit results: the tests are already reported by the provider '%s'",
+                    other.get().getDisplayName());
             return root;
         }
 

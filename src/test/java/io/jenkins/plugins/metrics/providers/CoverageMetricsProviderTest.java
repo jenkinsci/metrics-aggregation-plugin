@@ -145,9 +145,13 @@ class CoverageMetricsProviderTest {
         var tests = mock(CoverageBuildAction.class);
         when(tests.getAllValues(Baseline.PROJECT)).thenReturn(List.of(new Value(Metric.TESTS, 10)));
 
-        assertThat(CoverageMetricsProvider.hasTests(createRun())).isFalse();
-        assertThat(CoverageMetricsProvider.hasTests(createRun(coverage))).isFalse();
-        assertThat(CoverageMetricsProvider.hasTests(createRun(coverage, tests))).isTrue();
+        var provider = new CoverageMetricsProvider();
+
+        assertThat(provider.reportsMetric(createRun(), Metric.TESTS)).isFalse();
+        assertThat(provider.reportsMetric(createRun(coverage), Metric.TESTS)).isFalse();
+        assertThat(provider.reportsMetric(createRun(coverage), Metric.LOC)).isTrue();
+        assertThat(provider.reportsMetric(createRun(coverage, tests), Metric.TESTS))
+                .isTrue();
     }
 
     private void addComplexity(final Node tree, final int complexity) {

@@ -39,6 +39,20 @@ public abstract class MetricsProvider implements ExtensionPoint {
     public abstract Set<Metric> getProvidedMetrics();
 
     /**
+     * Returns whether this provider reports values of the specified metric for the specified build. Providers that
+     * share a metric with another provider use this method to skip values that are already reported: e.g., the
+     * JUnit provider skips the tests if the coverage plugin has recorded the JUnit reports as well. Only providers that
+     * report a metric of another provider need to override this method; by default, a provider reports no metric.
+     *
+     * @param run the build to check
+     * @param metric the metric to check
+     * @return {@code true} if this provider reports values of the metric for the build, {@code false} otherwise
+     */
+    public boolean reportsMetric(final Run<?, ?> run, final Metric metric) {
+        return false;
+    }
+
+    /**
      * Creates a tree with the metrics of the specified build. The relative paths of the files in this tree must be
      * relative to the workspace of the build so that the files of the different providers can be matched (see
      * {@link PathNormalizer}). The name of each file must be the file name of its relative path. Values of the project

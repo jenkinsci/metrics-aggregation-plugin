@@ -56,18 +56,20 @@ public class CoverageMetricsProvider extends MetricsProvider {
     }
 
     /**
-     * Returns whether one of the coverage results of the specified build contains tests, i.e., the JUnit reports have
-     * been recorded with the coverage plugin.
+     * Returns whether one of the coverage results of the specified build contains values of the specified metric. E.g.,
+     * the coverage results contain tests if the JUnit reports have been recorded with the coverage plugin.
      *
      * @param run the run to get the coverage results from
-     * @return {@code true} if the coverage results contain tests, {@code false} otherwise
+     * @param metric the metric to check
+     * @return {@code true} if the coverage results contain the metric, {@code false} otherwise
      */
-    static boolean hasTests(final Run<?, ?> run) {
+    @Override
+    public boolean reportsMetric(final Run<?, ?> run, final Metric metric) {
         return run.getActions(CoverageBuildAction.class).stream()
                 .map(action -> action.getAllValues(Baseline.PROJECT))
                 .flatMap(Collection::stream)
                 .map(Value::getMetric)
-                .anyMatch(Metric.TESTS::equals);
+                .anyMatch(metric::equals);
     }
 
     /**
