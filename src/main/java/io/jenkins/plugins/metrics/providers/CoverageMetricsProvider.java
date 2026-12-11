@@ -5,14 +5,17 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Metric.MetricValueType;
 import edu.hm.hafner.coverage.ModuleNode;
 import edu.hm.hafner.coverage.Node;
+import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.TreeString;
 import hudson.model.Run;
+import io.jenkins.plugins.coverage.metrics.model.Baseline;
 import io.jenkins.plugins.coverage.metrics.steps.CoverageBuildAction;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.metrics.model.PathMatcher;
 import io.jenkins.plugins.metrics.model.PathPrefix;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -50,6 +53,21 @@ public class CoverageMetricsProvider extends MetricsProvider {
                 .filter(metric -> !metric.isContainer())
                 .filter(metric -> metric.getType() != MetricValueType.FILE_METRIC)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Metric.class)));
+    }
+
+    /**
+     * Returns whether one of the coverage results of the specified build contains tests, i.e., the JUnit reports have
+     * been recorded with the coverage plugin.
+     *
+     * @param run the run to get the coverage results from
+     * @return {@code true} if the coverage results contain tests, {@code false} otherwise
+     */
+    static boolean hasTests(final Run<?, ?> run) {
+        return run.getActions(CoverageBuildAction.class).stream()
+                .map(action -> action.getAllValues(Baseline.PROJECT))
+                .flatMap(Collection::stream)
+                .map(Value::getMetric)
+                .anyMatch(Metric.TESTS::equals);
     }
 
     /**

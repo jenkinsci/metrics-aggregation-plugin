@@ -12,6 +12,7 @@ import edu.hm.hafner.coverage.Value;
 import edu.hm.hafner.util.FilteredLog;
 import edu.hm.hafner.util.TreeString;
 import hudson.model.Run;
+import io.jenkins.plugins.coverage.metrics.model.Baseline;
 import io.jenkins.plugins.coverage.metrics.steps.CoverageBuildAction;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -135,6 +136,18 @@ class CoverageMetricsProviderTest {
         });
         assertThat(log.getInfoMessages()).containsExactly("mapped 1 paths to the paths of other coverage results");
         assertThat(log.getErrorMessages()).isEmpty();
+    }
+
+    @Test
+    void shouldDetectTestsOfCoverageResults() {
+        var coverage = mock(CoverageBuildAction.class);
+        when(coverage.getAllValues(Baseline.PROJECT)).thenReturn(List.of(new Value(Metric.LOC, 100)));
+        var tests = mock(CoverageBuildAction.class);
+        when(tests.getAllValues(Baseline.PROJECT)).thenReturn(List.of(new Value(Metric.TESTS, 10)));
+
+        assertThat(CoverageMetricsProvider.hasTests(createRun())).isFalse();
+        assertThat(CoverageMetricsProvider.hasTests(createRun(coverage))).isFalse();
+        assertThat(CoverageMetricsProvider.hasTests(createRun(coverage, tests))).isTrue();
     }
 
     private void addComplexity(final Node tree, final int complexity) {

@@ -131,15 +131,20 @@ that you are using in your builds.
 |---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
 | [Coverage](https://github.com/jenkinsci/coverage-plugin)                  | Code coverage (line, branch, instruction, ...), mutation coverage, tests, software metrics (lines of code, complexity, ...) |
 | [Warnings Next Generation](https://github.com/jenkinsci/warnings-ng-plugin) | Number of warnings and errors of all static analysis results                                                  |
+| [JUnit](https://github.com/jenkinsci/junit-plugin)                        | Number of tests and test success rate of each test class                                                      |
 | [Forensics API](https://github.com/jenkinsci/forensics-api-plugin) (e.g., with [Git Forensics](https://github.com/jenkinsci/git-forensics-plugin)) | Number of authors, number of commits, and code churn                                                          |
 
-The trend charts are currently provided by the coverage plugin (coverage and software metrics) and the warnings plugin
-(warnings by severity, new versus fixed warnings).
+The trend charts are currently provided by the JUnit plugin (passed, skipped, and failed tests), the coverage plugin
+(coverage and software metrics), and the warnings plugin (warnings by severity, new versus fixed warnings).
 
 The files of the different plugins are matched by their paths relative to the workspace. Please note:
 
 - The coverage plugin reports paths relative to the workspace only if it finds the source files of the coverage
   reports (see the `sourceDirectories` property of the `recordCoverage` step). Otherwise, a file might be shown twice.
+- The JUnit plugin reports the names of the test classes only. The tests of the class `edu.hm.FooTest` are therefore
+  reported for the file `edu/hm/FooTest.java`, which is mapped to the path in the workspace if another plugin reports
+  this file (e.g., the forensics plugins). If the JUnit reports are recorded with the coverage plugin as well, the
+  tests of the coverage plugin are used.
 - The forensics plugins report paths relative to the root of the repository. So the repository needs to be checked
   out into the root of the workspace.
 
