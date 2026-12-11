@@ -55,7 +55,8 @@ class TreeMapModelTest {
         var root = parse(createModel().getTreeMap("WARNINGS", "OVERALL", "LOC"));
 
         assertThat(root.get(METRIC_VALUE).asDouble()).isEqualTo(8.0);
-        assertThat(root.get(VALUE).asDouble()).isEqualTo(5.0);
+        // the LOC of A.java are the sum of the LOC of its methods (24), pom.xml has the minimum size of 1
+        assertThat(root.get(VALUE).asDouble()).isEqualTo(25.0);
 
         var children = root.get(CHILDREN);
         assertThat(children).hasSize(2);
@@ -64,13 +65,13 @@ class TreeMapModelTest {
         assertThat(src.get(NAME).asString()).isEqualTo("src/main");
         assertThat(src.get("path").asString()).isEqualTo("src/main");
         assertThat(src.get(METRIC_VALUE).asDouble()).isEqualTo(3.0);
-        assertThat(src.get(VALUE).asDouble()).isEqualTo(4.0);
+        assertThat(src.get(VALUE).asDouble()).isEqualTo(24.0);
 
         var file = src.get(CHILDREN).get(0);
         assertThat(file.get(NAME).asString()).isEqualTo("A.java");
         assertThat(file.get("path").asString()).isEqualTo("src/main/A.java");
         assertThat(file.get("metricText").asString()).isEqualTo("3");
-        assertThat(file.get("sizeText").asString()).isEqualTo("4");
+        assertThat(file.get("sizeText").asString()).isEqualTo("24");
         assertThat(file.get(CHILDREN)).isEmpty();
 
         var pom = children.get(1);
