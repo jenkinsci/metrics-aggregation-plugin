@@ -213,12 +213,11 @@ Die meisten Pipelines nutzen den `junit`-Step und nicht den JUnit-Parser des Cov
 
 Umgesetzt in PR #59, der JUnit-Provider bleibt im Metrics-Plugin (Fremd-Plugin):
 
-- `JUnitTrendChartProvider`: der Trend der Testergebnisse des JUnit-Plugins (`TestResultTrendChart`, bestanden/übersprungen/fehlgeschlagen) als 1x1-Kachel, standardmäßig sichtbar, verlinkt auf den Testbericht, erster Provider (Ordinal 0 wie bei den Pills der Build-Historie).
+- `JUnitTrendChartProvider`: der Trend der Testergebnisse des JUnit-Plugins (`TestResultTrendChart`, bestanden/übersprungen/fehlgeschlagen) als 1x1-Kachel, standardmäßig sichtbar, verlinkt auf den Testbericht, erster Provider (Ordinal 0 wie bei den Pills der Build-Historie). Dazu der Trend der Testdauer (`TestResultDurationChart`) als ausgeblendete Kachel (PR #62).
 - `JUnitMetricsProvider`: `TESTS` und `TEST_SUCCESS_RATE` je Testklasse. `TestResultAction` kennt nur Klassennamen: `edu.hm.FooTest` → `edu/hm/FooTest.java`, danach `PathMatcher`; verschachtelte Klassen gehören zur Datei der äußeren Klasse. Die Erfolgsquote ist wie im coverage-model bestanden / ausgeführt, übersprungene Tests zählen nicht. Liefert das Coverage-Plugin die Tests schon (JUnit-Berichte auch mit `recordCoverage` aufgezeichnet), werden die Ergebnisse des JUnit-Plugins übersprungen, sonst zählen die Tests doppelt.
 
 Offen:
 
-- Trend der Testdauer (`TestResultDurationChart`) als weitere Kachel.
 - Die Zuordnung `FooTest` → `Foo` wäre eine Heuristik und kommt vorerst nicht, die Werte hängen an den Testklassen.
 - Testdauer, fehlgeschlagene und übersprungene Tests fehlen im `Metric`-Enum (Release des coverage-model nötig).
 
