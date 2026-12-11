@@ -11,6 +11,10 @@
         <label for="trends-builds">${%builds-title}:</label>
         <input id="trends-builds" class="jenkins-input" type="number" min="2" step="1"/>
       </div>
+      <button type="button" id="trends-add" class="jenkins-button jenkins-button--primary trends-edit-only">
+        <l:icon src="symbol-add-outline plugin-ionicons-api"/>
+        ${%add-chart}
+      </button>
       <button type="button" id="trends-reset" class="jenkins-button jenkins-button--tertiary trends-edit-only">
         <l:icon src="symbol-refresh-outline plugin-ionicons-api"/>
         ${%reset}
@@ -30,21 +34,52 @@
          data-label-wide="${%size-wide}"
          data-label-large="${%size-large}"
          data-label-remove="${%remove}"
-         data-label-add="${%add}"
+         data-label-all="${%all}"
          data-label-details="${%details}">
       <template id="trends-chevron">
         <l:icon src="symbol-chevron-forward"/>
       </template>
       <div id="trends-grid" class="trends-grid"/>
       <p id="trends-empty" class="trends-empty jenkins-hidden">${%empty}</p>
-
-      <div id="trends-available" class="trends-available trends-edit-only">
-        <h2 class="jenkins-section__title">${%available}</h2>
-        <p class="jenkins-section__description">${%available-description}</p>
-        <div id="trends-available-groups" class="trends-available__groups"/>
-        <p id="trends-available-empty" class="jenkins-hidden">${%available-empty}</p>
-      </div>
     </div>
+
+    <!-- Gallery of the charts that are not shown in the dashboard: one chart at a time, like the photos of an album -->
+    <template id="trends-gallery-template" data-title="${%gallery-title}">
+      <div class="trends-gallery" tabindex="-1">
+        <div class="trends-gallery__filter" role="group" aria-label="${%filter}"/>
+        <div class="trends-gallery__content">
+          <div class="trends-gallery__stage">
+            <button type="button" class="jenkins-button jenkins-button--tertiary trends-gallery__previous"
+                    tooltip="${%previous}" aria-label="${%previous}">
+              <l:icon src="symbol-chevron-back-outline plugin-ionicons-api"/>
+            </button>
+            <div class="trends-gallery__viewport">
+              <div class="jenkins-card trends-gallery__preview">
+                <div class="jenkins-card__title">
+                  <span class="trends-gallery__title"/>
+                  <span class="trends-gallery__group"/>
+                </div>
+                <div class="trends-gallery__chart"/>
+              </div>
+            </div>
+            <button type="button" class="jenkins-button jenkins-button--tertiary trends-gallery__next"
+                    tooltip="${%next}" aria-label="${%next}">
+              <l:icon src="symbol-chevron-forward-outline plugin-ionicons-api"/>
+            </button>
+          </div>
+          <div class="trends-gallery__dots"/>
+          <div class="trends-gallery__actions">
+            <div class="trends-gallery__sizes" role="group" aria-label="${%size}"/>
+            <span class="trends-gallery__counter"/>
+            <button type="button" class="jenkins-button jenkins-button--primary trends-gallery__add">
+              <l:icon src="symbol-add-outline plugin-ionicons-api"/>
+              ${%add}
+            </button>
+          </div>
+        </div>
+        <p class="trends-gallery__empty jenkins-hidden">${%gallery-empty}</p>
+      </div>
+    </template>
 
     <st:bind var="trendsProxy" value="${it}"/>
     <st:adjunct includes="io.jenkins.plugins.metrics.view.TrendsRunTab.trends"/>

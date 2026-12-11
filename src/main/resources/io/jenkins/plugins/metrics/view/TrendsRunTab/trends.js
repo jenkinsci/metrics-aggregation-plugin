@@ -1,8 +1,8 @@
-/* global trendsProxy, echarts, echartsJenkinsApi */
+/* global trendsProxy, echarts, echartsJenkinsApi, dialog */
 
 /*
- * Renders the trend dashboard: the trend charts of all providers as tiles in a grid. The user selects the charts, the
- * size of each tile, and the order of the tiles in the edit mode. The layout is stored in the local storage of the
+ * Renders the trend dashboard: the trend charts of all providers as tiles in a grid. In the edit mode, the user changes
+ * the size of each tile, the order of the tiles (drag and drop), and adds charts using the gallery dialog. The layout is stored in the local storage of the
  * browser, so it is the same for all builds and jobs. The models of the charts are loaded asynchronously when a tile
  * becomes visible (TrendsRunTab#getTrendModel).
  */
@@ -319,23 +319,32 @@
         }
     }
 
-    function loadChart(element) {
-        const id = element.dataset.id;
-        const tile = tilesById.get(id);
-        const chartElement = element.querySelector('.trends-tile__chart');
-        const chart = echarts.init(chartElement);
-        charts.set(id, chart);
+    /*
+     * Loads the model of the specified chart and renders it in the ECharts instance. The callback is invoked with the
+     * model, unless the instance has been disposed in the meantime (the tile or the preview has been rendered again).
+     */
+    function loadModel(chart, id, size, onLoaded) {
         chart.showLoading();
-
         trendsProxy.getTrendModel(id, getChartConfiguration(), function (response) {
-            if (charts.get(id) !== chart) {
-                return; // the tile has been rendered again in the meantime
+            if (chart.isDisposed()) {
+                return;
             }
             chart.hideLoading();
             const chartModel = JSON.parse(echartsJenkinsApi.resolveJenkinsColors(response.responseJSON));
             echartsJenkinsApi.fixEmphasis(chartModel);
-            chart.setOption(createOptions(chartModel, element.dataset.size, readLegendSelection(id)), true);
+            chart.setOption(createOptions(chartModel, size, readLegendSelection(id)), true);
             chart.on('legendselectchanged', params => storeLegendSelection(id, params.selected));
+            onLoaded(chartModel);
+        });
+    }
+
+    function loadChart(element) {
+        const id = element.dataset.id;
+        const tile = tilesById.get(id);
+        const chart = echarts.init(element.querySelector('.trends-tile__chart'));
+        charts.set(id, chart);
+
+        loadModel(chart, id, element.dataset.size, chartModel => {
             chart.getZr().on('click', event => {
                 // only clicks into the grid open a build: clicks on the legend select the visible series
                 if (!isEditing() && chart.containPixel('grid', [event.offsetX, event.offsetY])) {
@@ -368,45 +377,178 @@
         charts.clear();
     }
 
-    function addTile(id) {
+    function addTile(id, size) {
         const entry = findEntry(id);
         entry.visible = true;
+        entry.size = size;
         layout = layout.filter(element => element !== entry).concat(entry);
         storeLayout();
         render();
     }
 
-    function renderAvailableCharts() {
-        const container = document.getElementById('trends-available-groups');
-        container.replaceChildren();
+    function getHiddenTiles() {
+        return model.tiles.filter(tile => !findEntry(tile.id).visible);
+    }
 
-        const hidden = model.tiles.filter(tile => !findEntry(tile.id).visible);
-        document.getElementById('trends-available-empty').classList.toggle('jenkins-hidden', hidden.length > 0);
+    /*
+     * Opens the gallery of the charts that are not shown in the dashboard. The gallery shows one chart at a time as a
+     * preview in the selected size. The user browses the charts with the arrow buttons, the arrow keys, the dots, or by
+     * swiping, and adds the selected chart to the dashboard. The gallery stays open, so that several charts can be
+     * added one after another.
+     */
+    function openGallery() {
+        const template = document.getElementById('trends-gallery-template');
+        const gallery = template.content.firstElementChild.cloneNode(true);
+        const preview = gallery.querySelector('.trends-gallery__preview');
+        const chartElement = gallery.querySelector('.trends-gallery__chart');
+        let group = '';
+        let index = 0;
+        let size = 'SMALL';
+        let chart = null;
 
-        const groups = new Map();
-        hidden.forEach(tile => {
-            if (!groups.has(tile.group)) {
-                groups.set(tile.group, []);
+        function getCandidates() {
+            return getHiddenTiles().filter(tile => !group || tile.group === group);
+        }
+
+        function disposePreview() {
+            if (chart) {
+                chart.dispose();
+                chart = null;
             }
-            groups.get(tile.group).push(tile);
-        });
-        groups.forEach(function (tiles, name) {
-            const group = document.createElement('div');
-            group.className = 'trends-available__group';
-            const heading = document.createElement('h3');
-            heading.textContent = name;
-            group.appendChild(heading);
-            tiles.forEach(tile => {
-                const item = document.createElement('div');
-                item.className = 'trends-available__item';
-                const label = document.createElement('span');
-                label.textContent = tile.title;
-                item.appendChild(label);
-                item.appendChild(createButton('+', dashboard.dataset.labelAdd, () => addTile(tile.id)));
-                group.appendChild(item);
+        }
+
+        function showPreview() {
+            disposePreview();
+            const candidates = getCandidates();
+            const empty = candidates.length === 0;
+            gallery.querySelector('.trends-gallery__content').classList.toggle('jenkins-hidden', empty);
+            gallery.querySelector('.trends-gallery__empty').classList.toggle('jenkins-hidden', !empty);
+            renderFilter();
+            if (empty) {
+                return;
+            }
+            index = Math.min(index, candidates.length - 1);
+            const tile = candidates[index];
+
+            gallery.querySelector('.trends-gallery__title').textContent = tile.title;
+            gallery.querySelector('.trends-gallery__group').textContent = tile.group;
+            gallery.querySelector('.trends-gallery__counter').textContent = (index + 1) + ' / ' + candidates.length;
+            preview.dataset.size = size;
+            gallery.querySelectorAll('.trends-gallery__sizes .jenkins-button').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.size === size));
             });
-            container.appendChild(group);
+            renderDots(candidates.length);
+            const single = candidates.length < 2;
+            gallery.querySelector('.trends-gallery__previous').disabled = single;
+            gallery.querySelector('.trends-gallery__next').disabled = single;
+
+            chart = echarts.init(chartElement);
+            loadModel(chart, tile.id, size, () => {});
+        }
+
+        // selects the chart with the specified index (wraps around) and uses its default size
+        function select(newIndex) {
+            if (group && getCandidates().length === 0) {
+                group = ''; // all charts of the selected source have been added: show the charts of all sources
+            }
+            const candidates = getCandidates();
+            if (candidates.length > 0) {
+                index = ((newIndex % candidates.length) + candidates.length) % candidates.length;
+                size = candidates[index].size;
+            }
+            showPreview();
+        }
+
+        function selectGroup(name) {
+            group = name;
+            select(0);
+        }
+
+        function selectSize(name) {
+            size = name;
+            showPreview();
+        }
+
+        function renderDots(count) {
+            const dots = gallery.querySelector('.trends-gallery__dots');
+            dots.replaceChildren();
+            for (let i = 0; i < count; i++) {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'trends-gallery__dot';
+                dot.setAttribute('aria-label', (i + 1) + ' / ' + count);
+                dot.setAttribute('aria-current', String(i === index));
+                dot.addEventListener('click', () => select(i));
+                dots.appendChild(dot);
+            }
+        }
+
+        function renderFilter() {
+            const filter = gallery.querySelector('.trends-gallery__filter');
+            filter.replaceChildren();
+            const hidden = getHiddenTiles();
+            const groups = [...new Set(model.tiles.map(tile => tile.group))];
+            [''].concat(groups).forEach(name => {
+                const count = hidden.filter(tile => !name || tile.group === name).length;
+                const label = (name || dashboard.dataset.labelAll) + ' (' + count + ')';
+                const button = createButton(label, label, () => selectGroup(name));
+                button.setAttribute('aria-pressed', String(name === group));
+                button.disabled = count === 0;
+                filter.appendChild(button);
+            });
+        }
+
+        function renderSizes() {
+            const sizes = gallery.querySelector('.trends-gallery__sizes');
+            model.sizes.forEach(element => {
+                const button = createButton(SIZE_LABELS[element.name] || element.name, getSizeTitle(element.name),
+                    () => selectSize(element.name));
+                button.dataset.size = element.name;
+                sizes.appendChild(button);
+            });
+        }
+
+        function registerSwipe() {
+            let startX = null;
+            preview.addEventListener('pointerdown', function (event) {
+                startX = event.clientX;
+            });
+            preview.addEventListener('pointerup', function (event) {
+                if (startX !== null && Math.abs(event.clientX - startX) > 50) {
+                    select(event.clientX < startX ? index + 1 : index - 1);
+                }
+                startX = null;
+            });
+        }
+
+        renderSizes();
+        registerSwipe();
+        // the preview changes its size with the selected tile size and the dialog
+        new ResizeObserver(() => chart && chart.resize()).observe(chartElement);
+        gallery.querySelector('.trends-gallery__previous').addEventListener('click', () => select(index - 1));
+        gallery.querySelector('.trends-gallery__next').addEventListener('click', () => select(index + 1));
+        gallery.querySelector('.trends-gallery__add').addEventListener('click', () => {
+            addTile(getCandidates()[index].id, size);
+            select(index); // the added chart is removed from the candidates, so the index points to the next chart
         });
+        gallery.addEventListener('keydown', event => {
+            if (event.key === 'ArrowLeft') {
+                select(index - 1);
+                event.preventDefault();
+            }
+            else if (event.key === 'ArrowRight') {
+                select(index + 1);
+                event.preventDefault();
+            }
+        });
+
+        dialog.modal(gallery, {title: template.dataset.title, maxWidth: '900px'});
+        const dialogElement = gallery.closest('dialog');
+        if (dialogElement) {
+            dialogElement.addEventListener('close', disposePreview);
+        }
+        select(0);
+        gallery.focus();
     }
 
     function render() {
@@ -422,7 +564,6 @@
             observer.observe(element);
             resizeObserver.observe(element.querySelector('.trends-tile__chart'));
         });
-        renderAvailableCharts();
     }
 
     function toggleEditMode() {
@@ -471,6 +612,7 @@
 
     document.getElementById('trends-edit').addEventListener('click', toggleEditMode);
     document.getElementById('trends-reset').addEventListener('click', resetLayout);
+    document.getElementById('trends-add').addEventListener('click', openGallery);
 
     if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
