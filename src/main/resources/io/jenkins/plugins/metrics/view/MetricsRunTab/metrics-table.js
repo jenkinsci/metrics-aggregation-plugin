@@ -1,10 +1,12 @@
-/* global jQuery3, dialog */
+/* global jQuery3, dialog, MetricsExpression */
 /**
  * Controls of the metrics table:
  * <ul>
  *   <li>A filter for the files (all files, source files, files with warnings). The selected filter is stored in the
  *   local storage of the browser. The URL parameter 'filter' (e.g., the links of the overview) selects a filter as
  *   well.</li>
+ *   <li>A filter for the files by an expression on their metrics, e.g., {@code LOC > 100 and LINE < 50} (see
+ *   metrics-expression.js). The expression is stored in the local storage of the browser.</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -14,6 +16,9 @@ jQuery3(document).ready(function ($) {
     const TABLE_ID = 'metrics-files';
     const FILTER_STORAGE_KEY = 'jenkins-metrics-aggregation-files-filter';
     const ROW_PROPERTIES = {source: 'sourceFile', warnings: 'withWarnings'};
+    const EXPRESSION_STORAGE_KEY = 'jenkins-metrics-aggregation-files-expression';
+    const NO_VALUE = '-'; // display value of a cell without value (MetricsTableModel.NO_VALUE)
+    const EXPRESSION_DELAY = 250;
 
     const table = $('#' + TABLE_ID);
     if (table.length === 0) {
@@ -206,6 +211,127 @@ jQuery3(document).ready(function ($) {
         return document.getElementById('metrics-columns-template');
     }
 
+    /**
+     * Returns the value of the specified cell of a row.
+     *
+     * @param {Object} cell the cell of the row (a DetailedCell with the display and the sort value)
+     * @return {Number|undefined} the value of the metric, or undefined if the file has no value for the metric
+     */
+    function getValue(cell) {
+        if (!cell || cell.display === NO_VALUE) {
+            return undefined;
+        }
+        return cell.sort;
+    }
+
+    function readStoredExpression() {
+        try {
+            return localStorage.getItem(EXPRESSION_STORAGE_KEY) || '';
+        }
+        catch (e) {
+            return ''; // the local storage is not available
+        }
+    }
+
+    function storeExpression(expression) {
+        try {
+            localStorage.setItem(EXPRESSION_STORAGE_KEY, expression);
+        }
+        catch (e) {
+            // the local storage is not available, the expression is not stored
+        }
+    }
+
+    /**
+     * Filters the rows of the metrics table by the expression of the user. While the user types an invalid
+     * expression, the error is shown next to the input and the rows are filtered by the last valid expression.
+     */
+    function initializeExpressionFilter() {
+        const input = document.getElementById('metrics-expression');
+        if (!input) {
+            return;
+        }
+        const container = input.closest('.metrics-expression');
+        const error = document.getElementById('metrics-expression-error');
+        const template = document.getElementById('metrics-expression-template');
+        const metrics = Array.from(template.content.querySelectorAll('[data-metric]'))
+            .map(button => button.dataset.metric);
+        let predicate = () => true;
+        const pending = {timeout: null}; // the update of the table is delayed while the user types
+
+        function showError(expressionError) {
+            const key = 'error' + expressionError.key.charAt(0).toUpperCase() + expressionError.key.slice(1);
+            const message = (input.dataset[key] || expressionError.message).replace('{0}', expressionError.detail);
+            error.textContent = message;
+            error.title = message;
+            container.classList.add('metrics-expression--invalid');
+            input.setAttribute('aria-invalid', 'true');
+        }
+
+        function clearError() {
+            error.textContent = '';
+            error.title = '';
+            container.classList.remove('metrics-expression--invalid');
+            input.removeAttribute('aria-invalid');
+        }
+
+        function update() {
+            storeExpression(input.value);
+            try {
+                predicate = MetricsExpression.parse(input.value, metrics);
+                clearError();
+            }
+            catch (e) {
+                if (!(e instanceof MetricsExpression.ExpressionError)) {
+                    throw e;
+                }
+                showError(e);
+                return;
+            }
+            if ($.fn.dataTable.isDataTable(table)) {
+                table.DataTable().draw();
+            }
+        }
+
+        $.fn.dataTable.ext.search.push(function (settings, _searchData, _index, rowData) {
+            if (settings.nTable.id !== TABLE_ID) {
+                return true;
+            }
+            return predicate(metric => getValue(rowData[metric]));
+        });
+
+        input.addEventListener('input', () => {
+            clearTimeout(pending.timeout);
+            pending.timeout = setTimeout(update, EXPRESSION_DELAY);
+        });
+
+        document.getElementById('metrics-expression-help').addEventListener('click', () => {
+            const content = document.createElement('div');
+            content.appendChild(template.content.cloneNode(true));
+            content.querySelectorAll('[data-metric]').forEach(button => {
+                button.addEventListener('click', () => insertMetric(button.dataset.metric));
+            });
+            dialog.modal(content, {title: template.dataset.title, maxWidth: '800px'});
+        });
+
+        // inserts the metric at the position of the cursor, the dialog stays open to insert several metrics
+        function insertMetric(metric) {
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            const before = input.value.slice(0, start);
+            const separator = before.length > 0 && !before.endsWith(' ') ? ' ' : '';
+            const text = separator + metric + ' ';
+            input.value = before + text + input.value.slice(end);
+            const cursor = start + text.length;
+            input.setSelectionRange(cursor, cursor);
+            update();
+        }
+
+        input.value = readStoredExpression();
+        update();
+    }
+
     initializeFilesFilter();
+    initializeExpressionFilter();
     initializeColumnsDialog();
 });

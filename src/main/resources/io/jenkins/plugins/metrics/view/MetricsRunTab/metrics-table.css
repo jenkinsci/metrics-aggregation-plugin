@@ -36,3 +36,61 @@
     gap: 0.25rem 1rem;
     padding-left: 1.75rem;
 }
+
+/* Filter of the files by an expression on the metrics */
+.metrics-expression {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.metrics-expression .jenkins-input {
+    width: 22rem;
+    font-family: var(--font-family-mono, monospace);
+}
+
+.metrics-expression--invalid .jenkins-input {
+    border-color: var(--error-color);
+}
+
+.metrics-expression__error {
+    max-width: 18rem;
+    overflow: hidden;
+    color: var(--error-color);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.metrics-expression-help {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 65vh;
+    overflow-y: auto;
+}
+
+.metrics-expression-help p,
+.metrics-expression-help ul {
+    margin: 0;
+}
+
+.metrics-expression-help__metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.25rem;
+}
+
+.metrics-expression-help__metric {
+    justify-content: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: normal;
+}
+
+.metrics-expression-help__metric span {
+    overflow: hidden;
+    color: var(--text-color-secondary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
