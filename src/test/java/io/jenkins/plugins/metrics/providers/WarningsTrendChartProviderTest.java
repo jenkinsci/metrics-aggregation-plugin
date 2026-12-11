@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import hudson.model.Run;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
+import io.jenkins.plugins.analysis.core.model.RunTab;
 import io.jenkins.plugins.analysis.core.model.StaticAnalysisLabelProvider;
 import io.jenkins.plugins.metrics.model.TileSize;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
@@ -61,9 +62,35 @@ class WarningsTrendChartProviderTest {
         assertThat(charts.get(1).getDefaultSize()).isEqualTo(TileSize.SMALL);
     }
 
+    @Test
+    void shouldUseUrlOfWarningsTab() {
+        var run = createRun(createAction("spotbugs", "SpotBugs"), createAction("pmd", "PMD"));
+        var runTab = mock(RunTab.class);
+        when(runTab.getUrlName()).thenReturn("analysis");
+        when(run.getAction(RunTab.class)).thenReturn(runTab);
+
+        var charts = new WarningsTrendChartProvider().createCharts(run);
+
+        assertThat(charts.get(0).getUrl()).contains("analysis");
+    }
+
+    @Test
+    void shouldHaveNoLinkWithoutWarningsTab() {
+        var actions = List.of(createAction("spotbugs", "SpotBugs"), createAction("pmd", "PMD"));
+        Run<?, ?> run = mock(Run.class);
+        when(run.getActions(ResultAction.class)).thenReturn(actions);
+
+        var charts = new WarningsTrendChartProvider().createCharts(run);
+
+        assertThat(charts.get(0).getUrl()).isEmpty();
+    }
+
     private Run<?, ?> createRun(final ResultAction... actions) {
         Run<?, ?> run = mock(Run.class);
         when(run.getActions(ResultAction.class)).thenReturn(List.of(actions));
+        var runTab = mock(RunTab.class);
+        when(runTab.getUrlName()).thenReturn("warnings");
+        when(run.getAction(RunTab.class)).thenReturn(runTab);
         return run;
     }
 

@@ -7,6 +7,7 @@ import io.jenkins.plugins.analysis.core.charts.SeverityTrendChart;
 import io.jenkins.plugins.analysis.core.model.AnalysisHistory;
 import io.jenkins.plugins.analysis.core.model.ByIdResultSelector;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
+import io.jenkins.plugins.analysis.core.model.RunTab;
 import io.jenkins.plugins.analysis.core.util.AnalysisBuildResult;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
@@ -28,8 +29,6 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 public class WarningsTrendChartProvider extends TrendChartProvider {
     static final String ALL_TOOLS_ID = "all";
     static final String NEW_VERSUS_FIXED_SUFFIX = ".new-fixed";
-    /** URL of the warnings tab of a build with the results of all tools ({@code RunTab.URL} is package-private). */
-    static final String RUN_TAB_URL = "warnings";
 
     @Override
     public String getId() {
@@ -50,11 +49,11 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
             List<Iterable<? extends BuildResult<AnalysisBuildResult>>> histories = actions.stream()
                     .<Iterable<? extends BuildResult<AnalysisBuildResult>>>map(action -> createHistory(run, action))
                     .toList();
-            charts.add(new TrendChartDefinition(
-                            ALL_TOOLS_ID,
-                            Messages.Warnings_allTools(),
-                            configuration -> new SeverityTrendChart().aggregate(histories, configuration))
-                    .withUrl(RUN_TAB_URL));
+            var allTools = new TrendChartDefinition(
+                    ALL_TOOLS_ID,
+                    Messages.Warnings_allTools(),
+                    configuration -> new SeverityTrendChart().aggregate(histories, configuration));
+            charts.add(getRunTabUrl(run).map(allTools::withUrl).orElse(allTools));
         }
         for (ResultAction action : actions) {
             var history = createHistory(run, action);
@@ -78,6 +77,11 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
                     .hiddenByDefault());
         }
         return charts;
+    }
+
+    // the warnings tab shows the results of all tools, it is a transient action of the run
+    private Optional<String> getRunTabUrl(final Run<?, ?> run) {
+        return Optional.ofNullable(run.getAction(RunTab.class)).map(RunTab::getUrlName);
     }
 
     // the name of the action is empty if the user did not set a custom name, the label provider knows the default name
