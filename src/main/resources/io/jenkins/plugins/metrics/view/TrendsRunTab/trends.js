@@ -12,6 +12,9 @@
     const BUILDS_STORAGE_KEY = 'jenkins-metrics-aggregation-trends-builds';
     const DEFAULT_NUMBER_OF_BUILDS = 50;
     const MIN_NUMBER_OF_BUILDS = 2;
+    const ROW_HEIGHT_RATIO = 0.75; // height of a cell relative to its width (4:3)
+    const MIN_ROW_HEIGHT = 180;
+    const MAX_ROW_HEIGHT = 320;
     const SIZE_LABELS = {SMALL: '1×1', WIDE: '2×1', LARGE: '2×2'};
 
     const dashboard = document.getElementById('trends-dashboard');
@@ -444,6 +447,27 @@
         storeNumberOfBuilds(numberOfBuilds);
         render();
     });
+
+    /*
+     * Computes the height of the rows from the width of the columns, so that the cells keep their proportions. The
+     * number of columns is computed in the same way as 'auto-fill' does in the CSS grid: the computed template of the
+     * grid cannot be used, since it also contains the implicit columns of tiles that span two columns.
+     */
+    function updateRowHeight() {
+        const style = getComputedStyle(grid);
+        const width = grid.clientWidth;
+        const gap = parseFloat(style.columnGap) || 0;
+        const minColumnWidth = parseFloat(style.getPropertyValue('--trends-min-column-width')) || 260;
+        const columns = Math.max(1, Math.floor((width + gap) / (minColumnWidth + gap)));
+        const columnWidth = (width - (columns - 1) * gap) / columns;
+        const rowHeight = Math.round(Math.min(MAX_ROW_HEIGHT, Math.max(MIN_ROW_HEIGHT, columnWidth * ROW_HEIGHT_RATIO)));
+
+        grid.style.setProperty('--trends-row-height', rowHeight + 'px');
+        grid.classList.toggle('trends-grid--single-column', columns === 1);
+    }
+
+    new ResizeObserver(updateRowHeight).observe(grid);
+    updateRowHeight();
 
     document.getElementById('trends-edit').addEventListener('click', toggleEditMode);
     document.getElementById('trends-reset').addEventListener('click', resetLayout);
