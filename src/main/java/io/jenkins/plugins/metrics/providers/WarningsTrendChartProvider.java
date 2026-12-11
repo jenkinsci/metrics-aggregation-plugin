@@ -1,6 +1,5 @@
 package io.jenkins.plugins.metrics.providers;
 
-import edu.hm.hafner.echarts.BuildResult;
 import hudson.model.Run;
 import io.jenkins.plugins.analysis.core.charts.NewVersusFixedTrendChart;
 import io.jenkins.plugins.analysis.core.charts.SeverityTrendChart;
@@ -8,7 +7,6 @@ import io.jenkins.plugins.analysis.core.model.AnalysisHistory;
 import io.jenkins.plugins.analysis.core.model.ByIdResultSelector;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
 import io.jenkins.plugins.analysis.core.model.RunTab;
-import io.jenkins.plugins.analysis.core.util.AnalysisBuildResult;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
 import java.util.ArrayList;
@@ -46,13 +44,11 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
 
         List<TrendChartDefinition> charts = new ArrayList<>();
         if (actions.size() > 1) {
-            List<Iterable<? extends BuildResult<AnalysisBuildResult>>> histories = actions.stream()
-                    .<Iterable<? extends BuildResult<AnalysisBuildResult>>>map(action -> createHistory(run, action))
-                    .toList();
+            var history = new CompositeWarningsHistory(run);
             var allTools = new TrendChartDefinition(
                     ALL_TOOLS_ID,
                     Messages.Warnings_allTools(),
-                    configuration -> new SeverityTrendChart().aggregate(histories, configuration));
+                    configuration -> new SeverityTrendChart().create(history, configuration));
             charts.add(getRunTabUrl(run).map(allTools::withUrl).orElse(allTools));
         }
         for (ResultAction action : actions) {
