@@ -105,7 +105,6 @@ class OverviewModelTest {
                 new MetricsRunTab(mock(Run.class)),
                 tree,
                 List.of(createWarningsProvider(), createForensicsProvider()),
-                0,
                 Locale.ENGLISH);
 
         assertThat(model.getRepositoryCounts())
@@ -139,7 +138,7 @@ class OverviewModelTest {
     @Test
     void shouldHandleTreeWithoutFiles() {
         Run<?, ?> run = mock(Run.class);
-        var model = new OverviewModel(new MetricsRunTab(run), new ModuleNode("empty"), List.of(), 0, Locale.ENGLISH);
+        var model = new OverviewModel(new MetricsRunTab(run), new ModuleNode("empty"), List.of(), Locale.ENGLISH);
 
         assertThat(model.getObject()).isSameAs(run);
         assertThat(model.getCoverageSummaries()).isEmpty();
@@ -150,7 +149,7 @@ class OverviewModelTest {
     }
 
     private OverviewModel createModel(final List<MetricsProvider> providers) {
-        return new OverviewModel(new MetricsRunTab(mock(Run.class)), createTree(), providers, 0, Locale.ENGLISH);
+        return new OverviewModel(new MetricsRunTab(mock(Run.class)), createTree(), providers, Locale.ENGLISH);
     }
 
     private MetricsProvider createWarningsProvider() {

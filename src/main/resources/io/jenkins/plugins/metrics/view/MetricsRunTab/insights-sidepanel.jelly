@@ -23,9 +23,19 @@
       <l:task title="${%Files}"
               icon="symbol-documents-outline plugin-ionicons-api"
               href="${tabUrl}/files"/>
-      <l:task title="${%Log Messages}"
-              icon="symbol-information-outline plugin-ionicons-api"
-              href="${tabUrl}/log"/>
+      <j:choose>
+        <j:when test="${it.errorCount gt 0}">
+          <l:task title="${%Log Messages}"
+                  icon="symbol-information-outline plugin-ionicons-api"
+                  href="${tabUrl}/log"
+                  badge="${it.errorBadge}"/>
+        </j:when>
+        <j:otherwise>
+          <l:task title="${%Log Messages}"
+                  icon="symbol-information-outline plugin-ionicons-api"
+                  href="${tabUrl}/log"/>
+        </j:otherwise>
+      </j:choose>
     </l:tasks>
   </div>
 

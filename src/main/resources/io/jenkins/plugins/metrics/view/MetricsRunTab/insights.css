@@ -197,8 +197,3 @@
     background: transparent;
 }
 
-.insights-overview__errors {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}

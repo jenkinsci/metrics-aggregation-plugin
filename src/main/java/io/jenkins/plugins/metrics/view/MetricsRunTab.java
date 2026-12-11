@@ -10,6 +10,7 @@ import io.jenkins.plugins.datatables.AsyncTableContentProvider;
 import io.jenkins.plugins.datatables.TableModel;
 import io.jenkins.plugins.metrics.model.MetricsAggregator;
 import java.util.NoSuchElementException;
+import jenkins.management.Badge;
 import jenkins.model.Tab;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import tools.jackson.databind.ObjectMapper;
@@ -100,8 +101,27 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
      * @return the model of the overview
      */
     public OverviewModel getOverview() {
-        return new OverviewModel(
-                this, getTree(), aggregator.getProviders(), getAggregationLog().size());
+        return new OverviewModel(this, getTree(), aggregator.getProviders());
+    }
+
+    /**
+     * Returns the number of errors that have been recorded while aggregating the metrics of the run.
+     *
+     * @return the number of errors
+     */
+    public int getErrorCount() {
+        return getAggregationLog().size();
+    }
+
+    /**
+     * Returns a badge for the log messages entry of the side panel that shows the number of errors. The badge should
+     * only be shown if there are errors (see {@link #getErrorCount()}).
+     *
+     * @return the badge with the number of errors
+     */
+    public Badge getErrorBadge() {
+        var count = getErrorCount();
+        return new Badge(String.valueOf(count), Messages.Log_errors(count), Badge.Severity.DANGER);
     }
 
     /**
