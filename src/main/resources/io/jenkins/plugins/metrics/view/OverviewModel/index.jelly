@@ -32,16 +32,30 @@
         <div class="insights-overview__row">
         <l:card title="${%Files}">
           <div class="insights-overview__counts">
+            <j:set var="tabUrl" value="${rootURL}/${it.tab.run.url}${it.tab.urlName}"/>
             <j:forEach var="count" items="${it.fileCounts}">
-              <div class="insights-overview__count">
-                <div class="insights-overview__count-value">${count.count}</div>
-                <div class="insights-overview__count-label">${count.label}</div>
-              </div>
+              <j:choose>
+                <j:when test="${count.count gt 0}">
+                  <a class="insights-overview__count insights-overview__count--link"
+                     href="${tabUrl}/files?filter=${count.id}" tooltip="${%show-files(count.label)}">
+                    <div class="insights-overview__count-value">${count.count}</div>
+                    <div class="insights-overview__count-label">${count.label}</div>
+                  </a>
+                </j:when>
+                <j:otherwise>
+                  <div class="insights-overview__count">
+                    <div class="insights-overview__count-value">${count.count}</div>
+                    <div class="insights-overview__count-label">${count.label}</div>
+                  </div>
+                </j:otherwise>
+              </j:choose>
             </j:forEach>
-            <div class="insights-overview__count">
-              <div class="insights-overview__count-value">${it.providerCount}</div>
+            <j:set var="providerNames" value="${it.providerNames}"/>
+            <a class="insights-overview__count insights-overview__count--link" href="${tabUrl}/log"
+               tooltip="${providerNames.isEmpty() ? null : it.providerNamesText}">
+              <div class="insights-overview__count-value">${providerNames.size()}</div>
               <div class="insights-overview__count-label">${%Providers}</div>
-            </div>
+            </a>
           </div>
         </l:card>
 

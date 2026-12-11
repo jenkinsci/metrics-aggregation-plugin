@@ -39,7 +39,8 @@ class OverviewModelTest {
         assertThat(model.getFileCounts())
                 .extracting(FileFilter::getId, FileFilter::getCount)
                 .containsExactly(tuple("all", 3L), tuple("source", 1L), tuple("warnings", 2L));
-        assertThat(model.getProviderCount()).isEqualTo(2);
+        assertThat(model.getProviderNames()).containsExactly("Warnings", "Forensics");
+        assertThat(model.getProviderNamesText()).isEqualTo("Warnings, Forensics");
     }
 
     @Test
@@ -144,7 +145,8 @@ class OverviewModelTest {
         assertThat(model.getCoverageSummaries()).isEmpty();
         assertThat(model.getSoftwareMetrics()).isEmpty();
         assertThat(model.getProviderSummaries()).isEmpty();
-        assertThat(model.getProviderCount()).isZero();
+        assertThat(model.getProviderNames()).isEmpty();
+        assertThat(model.getProviderNamesText()).isEmpty();
         assertThat(model.getRepositoryCounts()).isEmpty();
     }
 

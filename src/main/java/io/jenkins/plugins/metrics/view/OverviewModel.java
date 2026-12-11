@@ -106,15 +106,26 @@ public class OverviewModel implements ModelObject {
     }
 
     /**
-     * Returns the number of providers that report at least one metric of the aggregated tree.
+     * Returns the names of the providers that report at least one metric of the aggregated tree.
      *
-     * @return the number of providers with results
+     * @return the display names of the providers with results, in the order of the providers
      */
-    public long getProviderCount() {
+    public List<String> getProviderNames() {
         var metrics = tree.getMetrics();
         return providers.stream()
                 .filter(provider -> provider.getProvidedMetrics().stream().anyMatch(metrics::contains))
-                .count();
+                .map(MetricsProvider::getDisplayName)
+                .toList();
+    }
+
+    /**
+     * Returns the names of the providers that report at least one metric of the aggregated tree as a single text,
+     * e.g., to be shown in a tooltip.
+     *
+     * @return the display names of the providers with results, separated by commas
+     */
+    public String getProviderNamesText() {
+        return String.join(", ", getProviderNames());
     }
 
     /**

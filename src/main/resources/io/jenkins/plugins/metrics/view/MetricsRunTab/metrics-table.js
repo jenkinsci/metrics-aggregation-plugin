@@ -3,7 +3,8 @@
  * Controls of the metrics table:
  * <ul>
  *   <li>A filter for the files (all files, source files, files with warnings). The selected filter is stored in the
- *   local storage of the browser.</li>
+ *   local storage of the browser. The URL parameter 'filter' (e.g., the links of the overview) selects a filter as
+ *   well.</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -20,21 +21,40 @@ jQuery3(document).ready(function ($) {
     }
 
     /**
+     * Returns the specified filter if it is an enabled option of the specified select box.
+     *
+     * @param {HTMLSelectElement} select the select box with the filters
+     * @param {String|null} filter the filter to check
+     * @return {String|undefined} the filter, or undefined if it is not a valid option
+     */
+    function getValidFilter(select, filter) {
+        const option = Array.from(select.options).find(o => o.value === filter && !o.disabled);
+        return option ? option.value : undefined;
+    }
+
+    /**
      * Returns the stored filter if it is an enabled option of the specified select box.
      *
      * @param {HTMLSelectElement} select the select box with the filters
      * @return {String|undefined} the stored filter, or undefined if there is no valid stored filter
      */
     function getStoredFilter(select) {
-        let stored;
         try {
-            stored = localStorage.getItem(FILTER_STORAGE_KEY);
+            return getValidFilter(select, localStorage.getItem(FILTER_STORAGE_KEY));
         }
         catch (ignore) {
             return undefined;
         }
-        const option = Array.from(select.options).find(o => o.value === stored && !o.disabled);
-        return option ? option.value : undefined;
+    }
+
+    /**
+     * Returns the filter of the URL parameter 'filter' if it is an enabled option of the specified select box.
+     *
+     * @param {HTMLSelectElement} select the select box with the filters
+     * @return {String|undefined} the filter of the URL, or undefined if there is no valid filter in the URL
+     */
+    function getRequestedFilter(select) {
+        return getValidFilter(select, new URLSearchParams(window.location.search).get('filter'));
     }
 
     function storeFilter(filter) {
@@ -54,7 +74,11 @@ jQuery3(document).ready(function ($) {
         if (!select) {
             return;
         }
-        select.value = getStoredFilter(select) || select.dataset.default;
+        const requested = getRequestedFilter(select);
+        if (requested) {
+            storeFilter(requested);
+        }
+        select.value = requested || getStoredFilter(select) || select.dataset.default;
 
         $.fn.dataTable.ext.search.push(function (settings, _searchData, _index, rowData) {
             if (settings.nTable.id !== TABLE_ID) {
