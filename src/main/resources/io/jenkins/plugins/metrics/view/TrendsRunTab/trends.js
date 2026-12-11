@@ -8,6 +8,7 @@
  */
 (function () {
     const STORAGE_KEY = 'jenkins-metrics-aggregation-trends-layout';
+    const LEGEND_STORAGE_KEY = 'jenkins-metrics-aggregation-trends-legend-';
     const CHART_CONFIGURATION = JSON.stringify({numberOfBuilds: 50, numberOfDays: 0, buildAsDomain: true});
     const SIZE_LABELS = {SMALL: '1×1', WIDE: '2×1', LARGE: '2×2'};
 
@@ -32,6 +33,26 @@
     function storeLayout() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(layout));
+        }
+        catch (e) {
+            // ignore: storage is only a convenience
+        }
+    }
+
+    // the legend selection is stored for each tile, so the hidden series stay hidden in small tiles without legend
+    function readLegendSelection(id) {
+        try {
+            const stored = JSON.parse(localStorage.getItem(LEGEND_STORAGE_KEY + id));
+            return stored && typeof stored === 'object' ? stored : {};
+        }
+        catch (e) {
+            return {};
+        }
+    }
+
+    function storeLegendSelection(id, selected) {
+        try {
+            localStorage.setItem(LEGEND_STORAGE_KEY + id, JSON.stringify(selected));
         }
         catch (e) {
             // ignore: storage is only a convenience
@@ -207,7 +228,7 @@
         return dashboard.dataset.jobUrl + buildNumber + '/';
     }
 
-    function createOptions(chartModel, size) {
+    function createOptions(chartModel, size, legendSelection) {
         const textColor = getComputedStyle(document.body).getPropertyValue('--text-color') || '#333';
         const compact = size === 'SMALL';
         return {
@@ -217,6 +238,7 @@
             },
             legend: {
                 show: !compact,
+                selected: legendSelection,
                 type: 'scroll',
                 top: 0,
                 textStyle: {
@@ -284,7 +306,8 @@
             chart.hideLoading();
             const chartModel = JSON.parse(echartsJenkinsApi.resolveJenkinsColors(response.responseJSON));
             echartsJenkinsApi.fixEmphasis(chartModel);
-            chart.setOption(createOptions(chartModel, element.dataset.size), true);
+            chart.setOption(createOptions(chartModel, element.dataset.size, readLegendSelection(id)), true);
+            chart.on('legendselectchanged', params => storeLegendSelection(id, params.selected));
             chart.getZr().on('click', event => {
                 // only clicks into the grid open a build: clicks on the legend select the visible series
                 if (!isEditing() && chart.containPixel('grid', [event.offsetX, event.offsetY])) {

@@ -8,7 +8,6 @@ import io.jenkins.plugins.analysis.core.model.AnalysisHistory;
 import io.jenkins.plugins.analysis.core.model.ByIdResultSelector;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
 import io.jenkins.plugins.analysis.core.util.AnalysisBuildResult;
-import io.jenkins.plugins.metrics.model.TileSize;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
 import java.util.ArrayList;
@@ -20,8 +19,8 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 /**
  * Provides the trend charts of the warnings plugin. If a build has the results of several static analysis tools, there
  * is a chart with the warnings of all tools by severity. For each tool, there is a small chart with its warnings by
- * severity and a chart with the new and fixed warnings. Only one chart is shown by default: the chart of all tools, or
- * the chart of the tool if there is only one tool. The other charts can be added by the user.
+ * severity and a chart with the new and fixed warnings. Only one small chart is shown by default: the chart of all
+ * tools, or the chart of the tool if there is only one tool. The other charts can be added by the user.
  *
  * @author Ullrich Hafner
  */
@@ -50,10 +49,9 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
                     .<Iterable<? extends BuildResult<AnalysisBuildResult>>>map(action -> createHistory(run, action))
                     .toList();
             charts.add(new TrendChartDefinition(
-                            ALL_TOOLS_ID,
-                            Messages.Warnings_allTools(),
-                            configuration -> new SeverityTrendChart().aggregate(histories, configuration))
-                    .withSize(TileSize.WIDE));
+                    ALL_TOOLS_ID,
+                    Messages.Warnings_allTools(),
+                    configuration -> new SeverityTrendChart().aggregate(histories, configuration)));
         }
         for (ResultAction action : actions) {
             var history = createHistory(run, action);
@@ -65,7 +63,7 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
                             configuration -> new SeverityTrendChart().create(history, configuration))
                     .withUrl(url);
             if (actions.size() == 1) {
-                charts.add(severities.withSize(TileSize.WIDE));
+                charts.add(severities);
             } else {
                 charts.add(severities.hiddenByDefault());
             }
