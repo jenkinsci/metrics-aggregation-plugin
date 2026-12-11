@@ -14,6 +14,9 @@ import hudson.tasks.junit.CaseResult.Status;
 import hudson.tasks.junit.SuiteResult;
 import hudson.tasks.junit.TestResult;
 import hudson.tasks.junit.TestResultAction;
+import io.jenkins.plugins.metrics.model.MetricsProvider;
+import io.jenkins.plugins.util.JenkinsFacade;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,7 +41,7 @@ class JUnitMetricsProviderTest {
 
     @Test
     void shouldCreateEmptyTreeWithoutResults() {
-        var tree = createProvider(false).createTree(createRun(), createLog());
+        var tree = createProvider().createTree(createRun(), createLog());
 
         assertThat(tree.getAllFileNodes()).isEmpty();
     }
@@ -48,7 +51,7 @@ class JUnitMetricsProviderTest {
         var first = createAction(createSuite(FOO_TEST, FOO_TEST, FOO_TEST + "$NestedTest"), createSuite(BAR_TEST));
         var second = createAction(createSuite(FOO_TEST));
 
-        var tree = createProvider(false).createTree(createRun(first, second), createLog());
+        var tree = createProvider().createTree(createRun(first, second), createLog());
 
         assertThat(tree.getAllFileNodes())
                 .extracting(FileNode::getRelativePath)
@@ -73,7 +76,7 @@ class JUnitMetricsProviderTest {
                 createCase(FOO_TEST, Status.SKIPPED),
                 createCase(BAR_TEST, Status.SKIPPED));
 
-        var tree = createProvider(false).createTree(createRun(createAction(suite)), createLog());
+        var tree = createProvider().createTree(createRun(createAction(suite)), createLog());
 
         assertThat(tree.getAllFileNodes()).first().satisfies(file -> {
             assertThat(file).hasName("BarTest.java");
@@ -90,19 +93,34 @@ class JUnitMetricsProviderTest {
 
     @Test
     void shouldSkipTestsWithoutClassName() {
-        var tree = createProvider(false).createTree(createRun(createAction(createSuite(""))), createLog());
+        var tree = createProvider().createTree(createRun(createAction(createSuite(""))), createLog());
 
         assertThat(tree.getAllFileNodes()).isEmpty();
     }
 
     @Test
-    void shouldSkipResultsIfCoveragePluginReportsTests() {
+    void shouldKeepResultsIfOtherProvidersReportNoTests() {
+        var tree = createProvider(mock(MetricsProvider.class))
+                .createTree(createRun(createAction(createSuite(FOO_TEST))), createLog());
+
+        assertThat(tree.getAllFileNodes())
+                .singleElement()
+                .satisfies(file -> assertThat(file.getValue(Metric.TESTS)).contains(new Value(Metric.TESTS, 1)));
+    }
+
+    @Test
+    void shouldSkipResultsIfOtherProviderReportsTests() {
         var log = createLog();
 
-        var tree = createProvider(true).createTree(createRun(createAction(createSuite(FOO_TEST))), log);
+        var coverage = mock(MetricsProvider.class);
+        when(coverage.getDisplayName()).thenReturn("Coverage");
+        var run = createRun(createAction(createSuite(FOO_TEST)));
+        when(coverage.reportsMetric(run, Metric.TESTS)).thenReturn(true);
+
+        var tree = createProvider(coverage).createTree(run, log);
 
         assertThat(tree.getAllFileNodes()).isEmpty();
-        assertThat(log.getInfoMessages()).singleElement().asString().contains("coverage plugin");
+        assertThat(log.getInfoMessages()).singleElement().asString().contains("'Coverage'");
     }
 
     @Test
@@ -112,8 +130,13 @@ class JUnitMetricsProviderTest {
         assertThat(JUnitMetricsProvider.getPath("FooTest")).isEqualTo("FooTest.java");
     }
 
-    private JUnitMetricsProvider createProvider(final boolean hasCoverageTests) {
-        return new JUnitMetricsProvider(run -> hasCoverageTests);
+    private JUnitMetricsProvider createProvider(final MetricsProvider... others) {
+        var jenkins = mock(JenkinsFacade.class);
+        var provider = new JUnitMetricsProvider(jenkins);
+        var providers = new ArrayList<MetricsProvider>(List.of(others));
+        providers.add(provider);
+        when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(providers);
+        return provider;
     }
 
     private Run<?, ?> createRun(final TestResultAction... actions) {
