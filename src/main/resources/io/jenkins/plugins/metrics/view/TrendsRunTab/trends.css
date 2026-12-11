@@ -29,6 +29,11 @@
 
     /* a single column cannot hold tiles that span two columns */
     .trends-grid .trends-tile {
+        grid-column: span 1 !important;
+    }
+}
+
+.trends-tile {
     display: flex;
     flex-direction: column;
     min-width: 0;
