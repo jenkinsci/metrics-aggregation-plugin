@@ -96,6 +96,56 @@
     font-weight: var(--font-bold-weight, 600);
 }
 
+/*
+ * Expanded chart: the tile spans the full width of the grid and the other tiles are hidden until the chart is collapsed
+ * again. The height fills the visible part of the page, but keeps a minimum height on small screens.
+ */
+.trends-grid--expanded {
+    grid-auto-rows: auto;
+}
+
+.trends-grid--expanded .trends-tile:not(.trends-tile--expanded) {
+    display: none;
+}
+
+.trends-grid .trends-tile--expanded {
+    grid-column: 1 / -1 !important;
+    grid-row: auto;
+    height: max(400px, calc(100vh - 14rem));
+}
+
+/*
+ * Animation between the small and the expanded tile (View Transitions API): the snapshots keep their natural size and
+ * are clipped by the growing (or shrinking) tile, so the texts of the header are not distorted.
+ */
+::view-transition-group(trends-expanded-tile) {
+    animation-duration: 300ms;
+    animation-timing-function: ease-in-out;
+}
+
+::view-transition-image-pair(trends-expanded-tile) {
+    overflow: hidden;
+    border-radius: var(--form-input-border-radius, 10px);
+}
+
+::view-transition-old(trends-expanded-tile),
+::view-transition-new(trends-expanded-tile) {
+    height: 100%;
+    object-fit: none;
+    object-position: left top;
+}
+
+.trends-tile__expand {
+    flex-shrink: 0;
+    min-height: 1.6rem;
+    padding: 0 0.35rem;
+}
+
+.trends-tile__expand svg {
+    width: 1rem;
+    height: 1rem;
+}
+
 .trends-empty {
     color: var(--text-color-secondary);
 }
@@ -111,9 +161,10 @@
     width: 6em;
 }
 
-/* Edit mode: tools in the header of the tiles, draggable tiles, and the button to add charts */
+/* Edit mode: tools above the charts of the tiles, draggable tiles, and the button to add charts */
 body:not(.trends-editing) .trends-edit-only,
-body.trends-editing .trends-view-only {
+body.trends-editing .trends-view-only,
+body.trends-editing .trends-tile__expand {
     display: none !important;
 }
 
@@ -121,25 +172,38 @@ body.trends-editing .trends-view-only {
     user-select: none;
 }
 
-/* the tools get a row of their own, otherwise the title of a small tile would be truncated */
-.trends-editing .trends-tile__header {
-    flex-wrap: wrap;
-    row-gap: 0.4rem;
-}
-
+/*
+ * The tools float as a toolbar above the bottom of the chart, so the header keeps a single row and the title of a small
+ * tile is not truncated. The chart cannot be used in the edit mode anyway, so it is dimmed below the toolbar.
+ */
 .trends-editing .trends-tile .trends-tile__tools {
     display: flex;
-    flex-basis: 100%;
-    justify-content: flex-start;
+    position: absolute;
+    bottom: 0.75rem;
+    left: 50%;
+    z-index: 1;
+    transform: translateX(-50%);
+    padding: 0.25rem;
+    border: var(--jenkins-border-width, 1px) solid var(--input-border, var(--text-color-secondary));
+    border-radius: 999px;
+    background: var(--background, #fff);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+    white-space: nowrap;
+}
+
+.trends-editing .trends-tile__tools .jenkins-button {
+    border-radius: 999px;
 }
 
 .trends-editing .trends-tile {
+    position: relative;
     cursor: grab;
     border-style: dashed;
 }
 
 .trends-editing .trends-tile__chart {
     pointer-events: none;
+    opacity: 0.6;
 }
 
 .trends-tile--dragging {
