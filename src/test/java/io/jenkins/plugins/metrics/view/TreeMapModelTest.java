@@ -122,11 +122,12 @@ class TreeMapModelTest {
     }
 
     @Test
-    void shouldSumValuesOfFoldersWithoutFolderValues() {
+    void shouldKeepFoldersWithoutFolderValues() {
         var root = parse(createModel().getTreeMap("AUTHORS", "OVERALL", ""));
 
-        assertThat(root.get(METRIC_VALUE).asDouble()).isEqualTo(6.0);
-        assertThat(root.get(CHILDREN).get(0).get(METRIC_VALUE).asDouble()).isEqualTo(6.0);
+        var src = root.get(CHILDREN).get(0);
+        assertThat(src.get(NAME).asString()).isEqualTo("src/main");
+        assertThat(src.get(CHILDREN)).hasSize(2);
     }
 
     private TreeMapModel createModel() {

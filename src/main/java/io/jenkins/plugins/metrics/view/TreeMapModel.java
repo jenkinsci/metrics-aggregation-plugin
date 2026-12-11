@@ -37,6 +37,7 @@ public class TreeMapModel implements ModelObject {
     static final String URL = "treemap";
 
     private static final String SLASH = "/";
+    private static final String NO_VALUE = "-";
 
     private final MetricsRunTab tab;
     private final Node tree;
@@ -191,7 +192,7 @@ public class TreeMapModel implements ModelObject {
                         .orElse(0.0),
                 getFolderValue(FolderValues.ROOT, folders, metric, metricAggregation)
                         .map(value -> value.asText(locale))
-                        .orElse("-"),
+                        .orElse(NO_VALUE),
                 sumSizes(children),
                 StringUtils.EMPTY,
                 children);
@@ -241,20 +242,16 @@ public class TreeMapModel implements ModelObject {
             final MetricAggregation aggregation,
             final Optional<Metric> sizeMetric,
             final String parentPath) {
-        var value = getValue(node, metric, aggregation);
-        if (value.isEmpty()) {
-            return Optional.empty();
-        }
-
         if (node instanceof FileNode file) {
-            return Optional.of(new TreeMapNode(
-                    file.getName(),
-                    file.getRelativePath(),
-                    ScatterModel.asDisplayValue(value.get()),
-                    value.get().asText(locale),
-                    getSize(file, sizeMetric),
-                    getSizeText(file, sizeMetric),
-                    List.of()));
+            return getValue(file, metric, aggregation)
+                    .map(value -> new TreeMapNode(
+                            file.getName(),
+                            file.getRelativePath(),
+                            ScatterModel.asDisplayValue(value),
+                            value.asText(locale),
+                            getSize(file, sizeMetric),
+                            getSizeText(file, sizeMetric),
+                            List.of()));
         }
 
         // merge folders that contain only a single folder, e.g. src/main/java
@@ -267,16 +264,20 @@ public class TreeMapModel implements ModelObject {
         }
         var name = String.join(SLASH, folders);
         var path = parentPath.isEmpty() ? name : parentPath + SLASH + name;
-        var folderValue = getFolderValue(path, current, metric, aggregation).orElse(value.get());
         List<TreeMapNode> children = new ArrayList<>();
         for (Node child : current.getChildren()) {
             toTreeMapNode(child, metric, aggregation, sizeMetric, path).ifPresent(children::add);
         }
+        if (children.isEmpty()) {
+            return Optional.empty();
+        }
+        // metrics that count distinct elements (e.g., authors) have no value for folders without folder values
+        var value = getFolderValue(path, current, metric, aggregation);
         return Optional.of(new TreeMapNode(
                 name,
                 path,
-                ScatterModel.asDisplayValue(folderValue),
-                folderValue.asText(locale),
+                value.map(ScatterModel::asDisplayValue).orElse(0.0),
+                value.map(v -> v.asText(locale)).orElse(NO_VALUE),
                 sumSizes(children),
                 StringUtils.EMPTY,
                 children));
