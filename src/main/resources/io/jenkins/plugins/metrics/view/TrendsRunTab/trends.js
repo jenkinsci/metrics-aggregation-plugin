@@ -234,8 +234,9 @@
                 boundaryGap: false,
                 data: chartModel.domainAxisLabels,
                 axisLabel: {
-                    show: !compact,
-                    color: textColor
+                    color: textColor,
+                    fontSize: compact ? 10 : 12,
+                    hideOverlap: true
                 }
             }],
             yAxis: [{

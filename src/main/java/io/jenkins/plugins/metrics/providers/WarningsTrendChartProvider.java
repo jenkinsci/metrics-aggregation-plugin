@@ -13,6 +13,8 @@ import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.metrics.model.TrendChartProvider;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import org.apache.commons.lang3.StringUtils;
 import org.jenkinsci.plugins.variant.OptionalExtension;
 
 /**
@@ -55,11 +57,13 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
         }
         for (ResultAction action : actions) {
             var history = createHistory(run, action);
+            var name = getToolName(action);
+            var url = Optional.ofNullable(action.getUrlName()).orElse(action.getId());
             var severities = new TrendChartDefinition(
                             action.getId(),
-                            action.getName(),
+                            name,
                             configuration -> new SeverityTrendChart().create(history, configuration))
-                    .withUrl(action.getUrlName());
+                    .withUrl(url);
             if (actions.size() == 1) {
                 charts.add(severities.withSize(TileSize.WIDE));
             } else {
@@ -67,12 +71,19 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
             }
             charts.add(new TrendChartDefinition(
                             action.getId() + NEW_VERSUS_FIXED_SUFFIX,
-                            Messages.Warnings_newVersusFixed(action.getName()),
+                            Messages.Warnings_newVersusFixed(name),
                             configuration -> new NewVersusFixedTrendChart().create(history, configuration))
-                    .withUrl(action.getUrlName())
+                    .withUrl(url)
                     .hiddenByDefault());
         }
         return charts;
+    }
+
+    // the name of the action is empty if the user did not set a custom name, the label provider knows the default name
+    private String getToolName(final ResultAction action) {
+        return Optional.ofNullable(action.getLabelProvider().getName())
+                .filter(StringUtils::isNotBlank)
+                .orElse(action.getId());
     }
 
     private AnalysisHistory createHistory(final Run<?, ?> run, final ResultAction action) {

@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import hudson.model.Run;
 import io.jenkins.plugins.analysis.core.model.ResultAction;
+import io.jenkins.plugins.analysis.core.model.StaticAnalysisLabelProvider;
 import io.jenkins.plugins.metrics.model.TileSize;
 import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import java.util.List;
@@ -69,7 +70,9 @@ class WarningsTrendChartProviderTest {
     private ResultAction createAction(final String id, final String name) {
         var action = mock(ResultAction.class);
         when(action.getId()).thenReturn(id);
-        when(action.getName()).thenReturn(name);
+        var labelProvider = mock(StaticAnalysisLabelProvider.class);
+        when(labelProvider.getName()).thenReturn(name);
+        when(action.getLabelProvider()).thenReturn(labelProvider);
         when(action.getUrlName()).thenReturn(id);
         return action;
     }
