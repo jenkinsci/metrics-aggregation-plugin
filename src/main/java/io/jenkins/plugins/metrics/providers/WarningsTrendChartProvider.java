@@ -28,6 +28,8 @@ import org.jenkinsci.plugins.variant.OptionalExtension;
 public class WarningsTrendChartProvider extends TrendChartProvider {
     static final String ALL_TOOLS_ID = "all";
     static final String NEW_VERSUS_FIXED_SUFFIX = ".new-fixed";
+    /** URL of the warnings tab of a build with the results of all tools ({@code RunTab.URL} is package-private). */
+    static final String RUN_TAB_URL = "warnings";
 
     @Override
     public String getId() {
@@ -49,9 +51,10 @@ public class WarningsTrendChartProvider extends TrendChartProvider {
                     .<Iterable<? extends BuildResult<AnalysisBuildResult>>>map(action -> createHistory(run, action))
                     .toList();
             charts.add(new TrendChartDefinition(
-                    ALL_TOOLS_ID,
-                    Messages.Warnings_allTools(),
-                    configuration -> new SeverityTrendChart().aggregate(histories, configuration)));
+                            ALL_TOOLS_ID,
+                            Messages.Warnings_allTools(),
+                            configuration -> new SeverityTrendChart().aggregate(histories, configuration))
+                    .withUrl(RUN_TAB_URL));
         }
         for (ResultAction action : actions) {
             var history = createHistory(run, action);

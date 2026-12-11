@@ -54,7 +54,7 @@ class WarningsTrendChartProviderTest {
                 .containsExactly("all", "spotbugs", "spotbugs.new-fixed", "pmd", "pmd.new-fixed");
         assertThat(charts.get(0).getDisplayName()).isEqualTo(Messages.Warnings_allTools());
         assertThat(charts.get(0).getDefaultSize()).isEqualTo(TileSize.SMALL);
-        assertThat(charts.get(0).getUrl()).isEmpty();
+        assertThat(charts.get(0).getUrl()).contains("warnings");
         assertThat(charts.get(0).isVisibleByDefault()).isTrue();
         assertThat(charts.subList(1, charts.size()))
                 .allSatisfy(chart -> assertThat(chart.isVisibleByDefault()).isFalse());
