@@ -163,7 +163,7 @@ A plugin can provide trend charts for the trends tab by implementing the extensi
   chart of a build: a stable ID, a name, the default size, whether the chart is shown by default, and the URL of the
   details relative to the build.
 - The model of a chart is a `LinesChartModel` of
-  [echarts-build-trends](https://github.com/jenkinsci/echarts-build-trends), it is created only when the tile is
+  [echarts-build-trends](https://github.com/uhafner/echarts-build-trends), it is created only when the tile is
   shown.
 
 Please feel free to open a pull request for adding your plugin to the above list.
