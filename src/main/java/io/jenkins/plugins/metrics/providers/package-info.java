@@ -1,5 +1,5 @@
 /**
- * Providers that extract the metrics of the plugins that report results for a build (coverage, JUnit, warnings, forensics).
+ * Providers that extract the metrics of the plugins that report results for a build (coverage, JUnit, and warnings).
  *
  * @author Ullrich Hafner
  */
