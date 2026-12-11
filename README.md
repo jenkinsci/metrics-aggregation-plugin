@@ -124,8 +124,7 @@ chart, so you can add several charts one after another. Click **Done** to leave 
 
 ## Supported metrics sources
 
-The metrics are collected from the following plugins. All of them are optional dependencies: install the plugins
-that you are using in your builds.
+The metrics are collected from the following plugins. Install the plugins that you are using in your builds.
 
 | Plugin                                                                    | Metrics                                                                                                       |
 |---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
@@ -138,7 +137,10 @@ The trend charts are currently provided by the JUnit plugin (passed, skipped, an
 the coverage plugin (coverage and software metrics), the warnings plugin (warnings by severity, new versus fixed
 warnings), and the forensics plugins (files, lines of code and churn, added and deleted lines, authors and commits).
 
-The providers of the forensics plugins are part of the Forensics API plugin itself (since version 4.2001). The providers of the coverage and warnings plugins will follow.
+The providers of the JUnit plugin are part of this plugin. The providers of all other plugins are part of these plugins
+themselves: they depend optionally on this plugin and contribute the extension points `MetricsProvider` and
+`TrendChartProvider`. So you need a recent version of these plugins: the Forensics API plugin (since version 4.2001), the
+coverage plugin, and the warnings plugin.
 
 The files of the different plugins are matched by their paths relative to the workspace. Please note:
 
