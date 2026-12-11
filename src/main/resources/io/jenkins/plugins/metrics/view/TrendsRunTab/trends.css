@@ -161,7 +161,7 @@
     width: 6em;
 }
 
-/* Edit mode: tools in the header of the tiles, draggable tiles, and the button to add charts */
+/* Edit mode: tools above the charts of the tiles, draggable tiles, and the button to add charts */
 body:not(.trends-editing) .trends-edit-only,
 body.trends-editing .trends-view-only,
 body.trends-editing .trends-tile__expand {
@@ -172,25 +172,38 @@ body.trends-editing .trends-tile__expand {
     user-select: none;
 }
 
-/* the tools get a row of their own, otherwise the title of a small tile would be truncated */
-.trends-editing .trends-tile__header {
-    flex-wrap: wrap;
-    row-gap: 0.4rem;
-}
-
+/*
+ * The tools float as a toolbar above the bottom of the chart, so the header keeps a single row and the title of a small
+ * tile is not truncated. The chart cannot be used in the edit mode anyway, so it is dimmed below the toolbar.
+ */
 .trends-editing .trends-tile .trends-tile__tools {
     display: flex;
-    flex-basis: 100%;
-    justify-content: flex-start;
+    position: absolute;
+    bottom: 0.75rem;
+    left: 50%;
+    z-index: 1;
+    transform: translateX(-50%);
+    padding: 0.25rem;
+    border: var(--jenkins-border-width, 1px) solid var(--input-border, var(--text-color-secondary));
+    border-radius: 999px;
+    background: var(--background, #fff);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+    white-space: nowrap;
+}
+
+.trends-editing .trends-tile__tools .jenkins-button {
+    border-radius: 999px;
 }
 
 .trends-editing .trends-tile {
+    position: relative;
     cursor: grab;
     border-style: dashed;
 }
 
 .trends-editing .trends-tile__chart {
     pointer-events: none;
+    opacity: 0.6;
 }
 
 .trends-tile--dragging {
