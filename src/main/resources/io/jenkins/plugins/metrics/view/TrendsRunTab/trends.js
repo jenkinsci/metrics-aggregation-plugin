@@ -4,7 +4,8 @@
  * Renders the trend dashboard: the trend charts of all providers as tiles in a grid. In the edit mode, the user changes
  * the size of each tile, the order of the tiles (drag and drop), and adds charts using the gallery dialog. The layout is stored in the local storage of the
  * browser, so it is the same for all builds and jobs. The models of the charts are loaded asynchronously when a tile
- * becomes visible (TrendsRunTab#getTrendModel).
+ * becomes visible (TrendsRunTab#getTrendModel). In the view mode, each chart can be expanded to the full width of the
+ * dashboard: the other charts are hidden until the chart is collapsed again.
  */
 (function () {
     const STORAGE_KEY = 'jenkins-metrics-aggregation-trends-layout';
@@ -22,8 +23,11 @@
     const model = JSON.parse(dashboard.dataset.model);
     const tilesById = new Map(model.tiles.map(tile => [tile.id, tile]));
     const charts = new Map(); // ID of the tile -> ECharts instance
+    const chartModels = new Map(); // ID of the tile -> loaded model of the chart
+    const EXPAND_TRANSITION_NAME = 'trends-expanded-tile';
     let layout = readLayout();
     let draggedId = null;
+    let expandedId = null; // ID of the tile that is expanded to the full width
 
     function readStoredLayout() {
         try {
@@ -146,9 +150,30 @@
         return dashboard.dataset['label' + size.charAt(0) + size.slice(1).toLowerCase()] || size;
     }
 
-    function createChevron() {
-        const template = document.getElementById('trends-chevron');
+    function createIcon(templateId) {
+        const template = document.getElementById(templateId);
         return template.content.firstElementChild.cloneNode(true);
+    }
+
+    function createChevron() {
+        return createIcon('trends-chevron');
+    }
+
+    function createExpandButton(id) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'jenkins-button jenkins-button--tertiary trends-tile__expand';
+        button.addEventListener('click', () => setExpanded(expandedId === id ? null : id));
+        updateExpandButton(button, id === expandedId);
+        return button;
+    }
+
+    function updateExpandButton(button, expanded) {
+        const label = expanded ? dashboard.dataset.labelCollapse : dashboard.dataset.labelExpand;
+        button.replaceChildren(createIcon(expanded ? 'trends-collapse' : 'trends-expand'));
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-expanded', String(expanded));
     }
 
     function createTile(entry) {
@@ -201,7 +226,9 @@
             render();
         }));
         header.appendChild(tools);
+        header.appendChild(createExpandButton(entry.id));
         element.appendChild(header);
+        element.classList.toggle('trends-tile--expanded', entry.id === expandedId);
 
         const chart = document.createElement('div');
         // no 'jenkins-card__content': Jenkins hides empty card contents, so ECharts would get a size of 0x0
@@ -338,13 +365,19 @@
         });
     }
 
+    // an expanded chart has enough space for the legend and the symbols, even if the tile is small
+    function getChartSize(element) {
+        return element.dataset.id === expandedId ? 'LARGE' : element.dataset.size;
+    }
+
     function loadChart(element) {
         const id = element.dataset.id;
         const tile = tilesById.get(id);
         const chart = echarts.init(element.querySelector('.trends-tile__chart'));
         charts.set(id, chart);
 
-        loadModel(chart, id, element.dataset.size, chartModel => {
+        loadModel(chart, id, getChartSize(element), chartModel => {
+            chartModels.set(id, chartModel);
             chart.getZr().on('click', event => {
                 // only clicks into the grid open a build: clicks on the legend select the visible series
                 if (!isEditing() && chart.containPixel('grid', [event.offsetX, event.offsetY])) {
@@ -362,7 +395,8 @@
     }, {rootMargin: '200px'});
 
     const resizeObserver = new ResizeObserver(entries => {
-        entries.forEach(entry => {
+        // the charts of hidden tiles (while another chart is expanded) have no size
+        entries.filter(entry => entry.contentRect.width > 0).forEach(entry => {
             const chart = charts.get(entry.target.closest('.trends-tile').dataset.id);
             if (chart) {
                 chart.resize();
@@ -375,6 +409,66 @@
         resizeObserver.disconnect();
         charts.forEach(chart => chart.dispose());
         charts.clear();
+        chartModels.clear();
+    }
+
+    /*
+     * Expands the specified tile to the full width of the dashboard and hides the other tiles, or shows all tiles again
+     * if the ID is null. The charts of the expanded (or collapsed) tile are rendered again, so that the options (legend,
+     * symbols) match the new size. The charts of the other tiles stay as they are.
+     */
+    function setExpanded(id) {
+        const previousId = expandedId;
+        const animated = findTile(id || previousId);
+        if (!animated || !document.startViewTransition
+                || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            updateExpanded(id, previousId);
+            return;
+        }
+        // the browser morphs the tile from the old to the new position and size, the other tiles fade out (or in)
+        animated.style.viewTransitionName = EXPAND_TRANSITION_NAME;
+        const transition = document.startViewTransition(() => updateExpanded(id, previousId));
+        transition.finished.finally(() => {
+            animated.style.viewTransitionName = '';
+        });
+    }
+
+    function findTile(id) {
+        return id ? grid.querySelector('.trends-tile[data-id="' + CSS.escape(id) + '"]') : null;
+    }
+
+    function updateExpanded(id, previousId) {
+        expandedId = id;
+        grid.classList.toggle('trends-grid--expanded', expandedId !== null);
+        grid.querySelectorAll('.trends-tile').forEach(element => {
+            const tileId = element.dataset.id;
+            const expanded = tileId === expandedId;
+            element.classList.toggle('trends-tile--expanded', expanded);
+            updateExpandButton(element.querySelector('.trends-tile__expand'), expanded);
+            if (tileId === expandedId || tileId === previousId) {
+                updateChart(element);
+            }
+        });
+        const focused = findTile(id || previousId);
+        if (focused) {
+            focused.scrollIntoView({block: id ? 'nearest' : 'center'});
+            focused.querySelector('.trends-tile__expand').focus({preventScroll: true});
+        }
+    }
+
+    /*
+     * Renders the already loaded chart in the new size of the tile: the model is not loaded again, so the chart is
+     * shown immediately (also in the final state of the transition). Charts that have not been loaded yet are loaded
+     * by the intersection observer as soon as they become visible.
+     */
+    function updateChart(element) {
+        const id = element.dataset.id;
+        const chart = charts.get(id);
+        const chartModel = chartModels.get(id);
+        if (chart && chartModel) {
+            chart.resize();
+            chart.setOption(createOptions(chartModel, getChartSize(element), readLegendSelection(id)), true);
+        }
     }
 
     function addTile(id, size) {
@@ -556,6 +650,10 @@
         grid.replaceChildren();
 
         const visible = getVisibleEntries();
+        if (!visible.some(entry => entry.id === expandedId)) {
+            expandedId = null;
+        }
+        grid.classList.toggle('trends-grid--expanded', expandedId !== null);
         document.getElementById('trends-empty').classList.toggle('jenkins-hidden', visible.length > 0);
         visible.forEach(entry => {
             const element = createTile(entry);
@@ -568,6 +666,9 @@
 
     function toggleEditMode() {
         const editing = !isEditing();
+        if (editing && expandedId) {
+            setExpanded(null); // the layout of all tiles is changed in the edit mode
+        }
         document.body.classList.toggle('trends-editing', editing);
         grid.querySelectorAll('.trends-tile').forEach(function (element) {
             element.draggable = editing;
@@ -610,6 +711,11 @@
     document.getElementById('trends-edit').addEventListener('click', toggleEditMode);
     document.getElementById('trends-reset').addEventListener('click', resetLayout);
     document.getElementById('trends-add').addEventListener('click', openGallery);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && expandedId && !document.querySelector('dialog[open]')) {
+            setExpanded(null);
+        }
+    });
 
     if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);

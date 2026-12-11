@@ -36,9 +36,17 @@
          data-label-large="${%size-large}"
          data-label-remove="${%remove}"
          data-label-all="${%all}"
-         data-label-details="${%details}">
+         data-label-details="${%details}"
+         data-label-expand="${%expand}"
+         data-label-collapse="${%collapse}">
       <template id="trends-chevron">
         <l:icon src="symbol-chevron-forward"/>
+      </template>
+      <template id="trends-expand">
+        <l:icon src="symbol-expand-outline plugin-ionicons-api"/>
+      </template>
+      <template id="trends-collapse">
+        <l:icon src="symbol-contract-outline plugin-ionicons-api"/>
       </template>
       <div id="trends-grid" class="trends-grid"/>
       <p id="trends-empty" class="trends-empty jenkins-hidden">${%empty}</p>
