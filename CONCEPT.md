@@ -200,10 +200,12 @@ Nachteile und Bedingungen:
 
 - Die Abhängigkeit dreht sich um: Die Plugins hängen optional am Metrics-Plugin (`@OptionalExtension(requirePlugins = "metrics-aggregation")`). Zyklen vermeiden: Der Umzug eines Providers muss die Dependency des Metrics-Plugins auf dieses Plugin vollständig entfernen (z. B. Coverage ↔ Metrics).
 - Die Extension Points sind noch jung. Jede Änderung zieht Releases in mehreren Repositories nach sich. Deshalb erst umziehen, wenn `MetricsProvider` und `TrendChartProvider` stabil sind.
-- Übergang: Altes Metrics-Plugin und neues Provider-Plugin liefern dieselbe ID. Der Aggregator nimmt pro ID nur einen Provider und protokolliert den doppelten.
+- Übergang: Ein Überlappen beider Provider ist nicht möglich, Jenkins lädt bei einem Abhängigkeitszyklus (auch über optionale Dependencies) keines der beiden Plugins. Deshalb zuerst das Metrics-Plugin ohne den Provider releasen, danach das Plugin mit dem Provider, das von diesem Release abhängt. Bis dahin fehlen die Metriken des Plugins.
 - JUnit ist ein Fremd-Plugin: der JUnit-Provider bleibt im Metrics-Plugin.
 
 Vorgehen: Forensics als Pilot (`forensics-api` enthält `FileStatistics` und die Charts, ein Umzug ersetzt das Öffentlichmachen der Charts). Coverage und Warnings folgen, wenn sich die API im Pilot bewährt hat.
+
+Status (11. Dezember 2026): Pilot vorbereitet. PR #57 entfernt den Forensics-Provider aus dem Metrics-Plugin, jenkinsci/forensics-api-plugin#770 enthält `ForensicsMetricsProvider` und den neuen `ForensicsTrendChartProvider` (Autoren/Commits/Dateien, Dateien, LOC und Churn, hinzugefügte und gelöschte Zeilen pro Repository). #770 muss nach dem Release von #57 dessen Version übernehmen.
 
 ### JUnit-Provider
 
