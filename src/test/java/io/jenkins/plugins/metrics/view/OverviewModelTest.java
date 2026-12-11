@@ -71,9 +71,9 @@ class OverviewModelTest {
                         MetricSummary::getWorst,
                         MetricSummary::getAggregation)
                 .containsExactly(
-                        // LOC of the project is computed from the lines of the line coverage, the worst value from the
-                        // class
-                        tuple(Metric.LOC, "4", "24", Messages.Aggregation_Maximum()),
+                        // LOC of the project is the sum of the stored LOC of the methods (the lines of the line
+                        // coverage are used only if there are no stored LOC), the worst value is the LOC of the class
+                        tuple(Metric.LOC, "24", "24", Messages.Aggregation_Maximum()),
                         tuple(Metric.CYCLOMATIC_COMPLEXITY, "12", "8", Messages.Aggregation_Maximum()));
     }
 
