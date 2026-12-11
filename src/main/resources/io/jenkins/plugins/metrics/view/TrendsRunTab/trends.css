@@ -121,8 +121,16 @@ body.trends-editing .trends-view-only {
     user-select: none;
 }
 
+/* the tools get a row of their own, otherwise the title of a small tile would be truncated */
+.trends-editing .trends-tile__header {
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+}
+
 .trends-editing .trends-tile .trends-tile__tools {
     display: flex;
+    flex-basis: 100%;
+    justify-content: flex-start;
 }
 
 .trends-editing .trends-tile {
