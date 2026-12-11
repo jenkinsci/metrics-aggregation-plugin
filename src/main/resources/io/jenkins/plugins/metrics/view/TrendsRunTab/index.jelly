@@ -19,10 +19,11 @@
         <l:icon src="symbol-refresh-outline plugin-ionicons-api"/>
         ${%reset}
       </button>
-      <button type="button" id="trends-edit" class="jenkins-button"
-              data-edit-label="${%customize}" data-done-label="${%done}">
+      <!-- both labels are part of the button: changing the text of the focused button shows a text cursor in Chrome -->
+      <button type="button" id="trends-edit" class="jenkins-button trends-edit-button">
         <l:icon src="symbol-options-outline plugin-ionicons-api"/>
-        <span class="trends-edit-label">${%customize}</span>
+        <span class="trends-view-only">${%customize}</span>
+        <span class="trends-edit-only">${%done}</span>
       </button>
     </l:app-bar>
 

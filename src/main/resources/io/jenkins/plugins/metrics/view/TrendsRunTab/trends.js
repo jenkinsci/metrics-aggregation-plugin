@@ -569,9 +569,6 @@
     function toggleEditMode() {
         const editing = !isEditing();
         document.body.classList.toggle('trends-editing', editing);
-        const button = document.getElementById('trends-edit');
-        button.querySelector('.trends-edit-label').textContent
-            = editing ? button.dataset.doneLabel : button.dataset.editLabel;
         grid.querySelectorAll('.trends-tile').forEach(function (element) {
             element.draggable = editing;
         });

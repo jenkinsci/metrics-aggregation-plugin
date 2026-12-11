@@ -112,8 +112,13 @@
 }
 
 /* Edit mode: tools in the header of the tiles, draggable tiles, and the button to add charts */
-body:not(.trends-editing) .trends-edit-only {
+body:not(.trends-editing) .trends-edit-only,
+body.trends-editing .trends-view-only {
     display: none !important;
+}
+
+.trends-edit-button {
+    user-select: none;
 }
 
 .trends-editing .trends-tile .trends-tile__tools {
