@@ -29,6 +29,8 @@
       </ul>
       <p>${%help.metrics}</p>
       <j:forEach var="group" items="${model.columnGroups}">
+        <!-- the group 'file' contains the folder only, which is not a metric -->
+        <j:if test="${group.id != 'file'}">
         <fieldset class="metrics-columns__group">
           <legend class="metrics-columns__legend">${group.displayName}</legend>
           <div class="metrics-expression-help__metrics">
@@ -41,6 +43,7 @@
             </j:forEach>
           </div>
         </fieldset>
+        </j:if>
       </j:forEach>
     </div>
   </template>

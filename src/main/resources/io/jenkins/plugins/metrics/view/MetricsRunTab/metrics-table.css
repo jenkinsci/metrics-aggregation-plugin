@@ -39,6 +39,7 @@
 
 /* Filter of the files by an expression on the metrics */
 .metrics-expression {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -53,8 +54,20 @@
     border-color: var(--error-color);
 }
 
+/* the error is shown below the input, so the toolbar does not move */
+.metrics-expression__error:empty {
+    display: none;
+}
+
 .metrics-expression__error {
-    max-width: 18rem;
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 0.2rem);
+    left: 0.25rem;
+    max-width: 22rem;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+    background-color: var(--background);
     overflow: hidden;
     color: var(--error-color);
     font-size: 0.8rem;
