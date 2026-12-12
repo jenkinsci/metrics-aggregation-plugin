@@ -80,6 +80,18 @@
     gap: calc(var(--section-padding) * 1.5);
 }
 
+.insights-overview__count-link {
+    display: inline-block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.insights-overview__count-link:hover,
+.insights-overview__count-link:focus-visible {
+    color: var(--link-color, inherit);
+    text-decoration: underline;
+}
+
 .insights-overview__count-value {
     font-size: 1.75rem;
     font-weight: 700;
