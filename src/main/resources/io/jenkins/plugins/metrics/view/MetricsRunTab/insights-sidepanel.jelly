@@ -20,6 +20,9 @@
       <l:task title="${%Scatter Plot}"
               icon="symbol-color-filter-outline plugin-ionicons-api"
               href="${tabUrl}/scatter"/>
+      <l:task title="${%Histogram}"
+              icon="symbol-bar-chart-outline plugin-ionicons-api"
+              href="${tabUrl}/histogram"/>
       <l:task title="${%Files}"
               icon="symbol-documents-outline plugin-ionicons-api"
               href="${tabUrl}/files"/>
