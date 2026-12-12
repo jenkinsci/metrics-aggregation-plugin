@@ -76,6 +76,12 @@ search for files.
 
 - **Filter the files**: show all files, the source files only (files with coverage or software metrics), or the
   files with warnings. The source files are shown by default.
+- **Filter by metrics**: show only the files whose metrics satisfy an expression, e.g., `LOC > 100 and LINE < 50`.
+  Compare a metric with a number (`>`, `>=`, `<`, `<=`, `=`, `!=`) and combine the comparisons with `and`, `or`,
+  `not`, and parentheses. The names of the metrics are the names in the help dialog of the filter (e.g., `LINE`,
+  `LOC`, `CYCLOMATIC_COMPLEXITY`, `WARNINGS`), percentages are values between 0 and 100. A comparison is not
+  satisfied if the file has no value for the metric (use `not WARNINGS > 0` to find the files without warnings).
+  Clear the filter with the cross in the input or with the Escape key.
 - **Select the columns**: the dialog **Columns** shows all metrics in groups (coverage, software metrics, and
   one group for each source of file metrics). You can toggle individual metrics or whole groups, or switch back to
   the default metrics.
