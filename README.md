@@ -32,7 +32,9 @@ The side panel of the tab contains the following views:
 The start page of the tab summarizes the metrics of the whole project in cards:
 
 - **Files**: the number of all files, of the source files (files with coverage or software metrics), and of the files
-  with warnings, and the number of plugins that provide metrics for this build.
+  with warnings. Click a number to open the table of files with the corresponding filter. The card also shows the
+  number of plugins that provide metrics for this build: hover the number to see their names, click it to open the log
+  messages with the details of each plugin.
 - **Repository**: the number of distinct authors and commits of the project (if a source control plugin provides
   these values).
 - **Coverage**: a ring for each coverage metric (line, branch, mutation, ...) with the covered and the missed items.
