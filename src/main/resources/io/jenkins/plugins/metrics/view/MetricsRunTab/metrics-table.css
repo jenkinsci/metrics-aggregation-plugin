@@ -45,13 +45,60 @@
     gap: 0.25rem;
 }
 
+.metrics-expression__field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
 .metrics-expression .jenkins-input {
     width: 22rem;
+    padding-right: 2.25rem;
     font-family: var(--font-family-mono, monospace);
 }
 
 .metrics-expression--invalid .jenkins-input {
     border-color: var(--error-color);
+}
+
+/* clears the expression, like the clear button of the search field of Jenkins */
+.metrics-expression__clear {
+    position: absolute;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-color-secondary);
+    cursor: pointer;
+}
+
+.metrics-expression__clear[hidden] {
+    display: none;
+}
+
+.metrics-expression__clear:hover,
+.metrics-expression__clear:focus-visible {
+    color: var(--text-color);
+}
+
+.metrics-expression__clear svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    opacity: 0.6;
+}
+
+/* a filled circle like in the search field of Jenkins: the symbol has a path for the circle and one for the cross */
+.metrics-expression__clear svg path:first-of-type {
+    fill: currentColor;
+}
+
+.metrics-expression__clear svg path:last-of-type {
+    stroke: var(--background);
 }
 
 /* the error is shown below the input, so the toolbar does not move */

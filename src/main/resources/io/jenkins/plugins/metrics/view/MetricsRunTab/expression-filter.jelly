@@ -3,15 +3,21 @@
 
   <!-- Filter of the files by an expression on the metrics, e.g., LOC > 100 and LINE < 50 (see metrics-expression.js) -->
   <div class="metrics-expression">
-    <input type="text" id="metrics-expression" class="jenkins-input" spellcheck="false" autocomplete="off"
-           placeholder="${%placeholder}" aria-label="${%label}" aria-describedby="metrics-expression-error"
-           data-error-unknown="${%error.unknown}"
-           data-error-incomplete="${%error.incomplete}"
-           data-error-metric="${%error.metric}"
-           data-error-operator="${%error.operator}"
-           data-error-number="${%error.number}"
-           data-error-parenthesis="${%error.parenthesis}"
-           data-error-unexpected="${%error.unexpected}"/>
+    <div class="metrics-expression__field">
+      <input type="text" id="metrics-expression" class="jenkins-input" spellcheck="false" autocomplete="off"
+             placeholder="${%placeholder}" aria-label="${%label}" aria-describedby="metrics-expression-error"
+             data-error-unknown="${%error.unknown}"
+             data-error-incomplete="${%error.incomplete}"
+             data-error-metric="${%error.metric}"
+             data-error-operator="${%error.operator}"
+             data-error-number="${%error.number}"
+             data-error-parenthesis="${%error.parenthesis}"
+             data-error-unexpected="${%error.unexpected}"/>
+      <button type="button" id="metrics-expression-clear" class="metrics-expression__clear" hidden="hidden"
+              tooltip="${%clear}" aria-label="${%clear}">
+        <l:icon src="symbol-close-circle plugin-ionicons-api"/>
+      </button>
+    </div>
     <button type="button" id="metrics-expression-help" class="jenkins-button jenkins-button--tertiary"
             tooltip="${%help.title}" aria-label="${%help.title}">
       <l:icon src="symbol-help-circle-outline plugin-ionicons-api"/>

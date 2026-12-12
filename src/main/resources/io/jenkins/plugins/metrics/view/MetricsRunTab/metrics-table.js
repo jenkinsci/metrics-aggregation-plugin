@@ -254,6 +254,7 @@ jQuery3(document).ready(function ($) {
         const container = input.closest('.metrics-expression');
         const error = document.getElementById('metrics-expression-error');
         const template = document.getElementById('metrics-expression-template');
+        const clear = document.getElementById('metrics-expression-clear');
         const metrics = Array.from(template.content.querySelectorAll('[data-metric]'))
             .map(button => button.dataset.metric);
         let predicate = () => true;
@@ -276,6 +277,7 @@ jQuery3(document).ready(function ($) {
         }
 
         function update() {
+            clear.hidden = input.value === '';
             storeExpression(input.value);
             try {
                 predicate = MetricsExpression.parse(input.value, metrics);
@@ -301,8 +303,24 @@ jQuery3(document).ready(function ($) {
         });
 
         input.addEventListener('input', () => {
+            clear.hidden = input.value === '';
             clearTimeout(pending.timeout);
             pending.timeout = setTimeout(update, EXPRESSION_DELAY);
+        });
+
+        function clearExpression() {
+            clearTimeout(pending.timeout);
+            input.value = '';
+            update();
+            input.focus();
+        }
+
+        clear.addEventListener('click', clearExpression);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && input.value !== '') {
+                event.preventDefault();
+                clearExpression();
+            }
         });
 
         document.getElementById('metrics-expression-help').addEventListener('click', () => {
