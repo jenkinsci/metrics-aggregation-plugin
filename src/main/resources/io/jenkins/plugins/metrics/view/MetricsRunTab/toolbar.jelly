@@ -3,6 +3,7 @@
 
   <div class="metrics-toolbar">
     <st:include page="files-filter.jelly"/>
+    <st:include page="expression-filter.jelly"/>
     <st:include page="columns-dialog.jelly"/>
   </div>
 

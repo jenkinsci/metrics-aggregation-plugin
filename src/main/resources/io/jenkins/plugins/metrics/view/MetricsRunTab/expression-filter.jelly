@@ -1,0 +1,57 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+
+  <!-- Filter of the files by an expression on the metrics, e.g., LOC > 100 and LINE < 50 (see metrics-expression.js) -->
+  <div class="metrics-expression">
+    <div class="metrics-expression__field">
+      <input type="text" id="metrics-expression" class="jenkins-input" spellcheck="false" autocomplete="off"
+             placeholder="${%placeholder}" aria-label="${%label}" aria-describedby="metrics-expression-error"
+             data-error-unknown="${%error.unknown}"
+             data-error-incomplete="${%error.incomplete}"
+             data-error-metric="${%error.metric}"
+             data-error-operator="${%error.operator}"
+             data-error-number="${%error.number}"
+             data-error-parenthesis="${%error.parenthesis}"
+             data-error-unexpected="${%error.unexpected}"/>
+      <button type="button" id="metrics-expression-clear" class="metrics-expression__clear" hidden="hidden"
+              tooltip="${%clear}" aria-label="${%clear}">
+        <l:icon src="symbol-close-circle plugin-ionicons-api"/>
+      </button>
+    </div>
+    <button type="button" id="metrics-expression-help" class="jenkins-button jenkins-button--tertiary"
+            tooltip="${%help.title}" aria-label="${%help.title}">
+      <l:icon src="symbol-help-circle-outline plugin-ionicons-api"/>
+    </button>
+    <span id="metrics-expression-error" class="metrics-expression__error" role="alert"/>
+  </div>
+
+  <template id="metrics-expression-template" data-title="${%help.title}">
+    <div class="metrics-expression-help">
+      <p>${%help.description}</p>
+      <ul class="metrics-expression-help__examples">
+        <li><code>LOC &gt; 100 and LINE &lt; 50</code></li>
+        <li><code>WARNINGS &gt;= 10 or ERRORS &gt; 0</code></li>
+        <li><code>not (CYCLOMATIC_COMPLEXITY &lt;= 20)</code></li>
+      </ul>
+      <p>${%help.metrics}</p>
+      <j:forEach var="group" items="${model.columnGroups}">
+        <!-- the group 'file' contains the folder only, which is not a metric -->
+        <j:if test="${group.id != 'file'}">
+        <fieldset class="metrics-columns__group">
+          <legend class="metrics-columns__legend">${group.displayName}</legend>
+          <div class="metrics-expression-help__metrics">
+            <j:forEach var="column" items="${group.columns}">
+              <button type="button" class="jenkins-button jenkins-button--tertiary metrics-expression-help__metric"
+                      data-metric="${column.name}" title="${column.label}">
+                <code>${column.name}</code>
+                <span>${column.label}</span>
+              </button>
+            </j:forEach>
+          </div>
+        </fieldset>
+        </j:if>
+      </j:forEach>
+    </div>
+  </template>
+
+</j:jelly>

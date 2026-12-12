@@ -21,6 +21,7 @@
       </div>
     </div>
 
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-expression"/>
     <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
   </l:run-subpage>
 
