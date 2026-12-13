@@ -16,11 +16,14 @@
 
       <div class="insights-content">
         <l:card title="${%Files}">
-          <dt:table model="${model}"/>
+          <div data-coverage-columns="${model.coverageColumns}">
+            <dt:table model="${model}"/>
+          </div>
         </l:card>
       </div>
     </div>
 
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.insights-colors"/>
     <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-expression"/>
     <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.metrics-table"/>
   </l:run-subpage>

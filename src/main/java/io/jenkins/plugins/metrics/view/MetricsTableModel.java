@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -110,6 +111,19 @@ public class MetricsTableModel extends TableModel {
         var metrics = tree.getMetrics();
         metrics.removeIf(Metric::isContainer);
         return metrics;
+    }
+
+    /**
+     * Returns the names of the columns that show coverage values. These values are shown with a colored bar in the
+     * browser.
+     *
+     * @return the names of the coverage columns, separated by commas
+     */
+    public String getCoverageColumns() {
+        return getMetrics().stream()
+                .filter(metric -> metric.getType() == MetricValueType.COVERAGE)
+                .map(Metric::name)
+                .collect(Collectors.joining(","));
     }
 
     /**

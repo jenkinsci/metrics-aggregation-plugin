@@ -1,4 +1,4 @@
-/* global jQuery3, dialog, MetricsExpression */
+/* global jQuery3, dialog, MetricsExpression, insightsColors */
 /**
  * Controls of the metrics table:
  * <ul>
@@ -8,6 +8,8 @@
  *   <li>A filter for the files by an expression on their metrics, e.g., {@code LOC > 100 and LINE < 50} (see
  *   metrics-expression.js). The expression is stored in the local storage of the browser. The URL parameter
  *   'expression' (e.g., the links of the histogram) sets an expression as well.</li>
+ *   <li>Coverage values are shown with a bar that is colored between red, yellow, and green. The colors use the
+ *   thresholds of the overview (see insights-colors.js).</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -20,6 +22,7 @@ jQuery3(document).ready(function ($) {
     const EXPRESSION_STORAGE_KEY = 'jenkins-metrics-aggregation-files-expression';
     const NO_VALUE = '-'; // display value of a cell without value (MetricsTableModel.NO_VALUE)
     const EXPRESSION_DELAY = 250;
+    const COVERAGE_ALPHA = '80'; // opacity of the coverage bars (hex), same as in the coverage plugin
 
     const table = $('#' + TABLE_ID);
     if (table.length === 0) {
@@ -360,7 +363,56 @@ jQuery3(document).ready(function ($) {
         update();
     }
 
+    /**
+     * Shows the coverage values with a colored bar: the width of the bar is the coverage, the color is interpolated
+     * between red, yellow, and green. Only the cells of the current page are colored, each cell is colored once.
+     */
+    function initializeCoverageColors() {
+        const container = table.closest('[data-coverage-columns]');
+        const columns = (container.data('coverage-columns') || '').toString().split(',').filter(Boolean);
+        if (columns.length === 0) {
+            return;
+        }
+        const colors = insightsColors.getColors();
+        const thresholds = insightsColors.getCoverageThresholds();
+
+        function createBar(text, value) {
+            const percentage = Math.min(100, Math.max(0, value));
+            const fill = insightsColors.getFillColor(percentage, thresholds, true, colors);
+            const outer = document.createElement('div');
+            outer.className = 'metrics-coverage-cell';
+            const inner = document.createElement('div');
+            inner.className = 'metrics-coverage-cell__bar';
+            inner.style.backgroundImage = 'linear-gradient(90deg, ' + fill + COVERAGE_ALPHA + ' ' + percentage
+                + '%, transparent ' + percentage + '%)';
+            inner.textContent = text;
+            outer.appendChild(inner);
+            return outer;
+        }
+
+        function colorCells() {
+            const dataTable = table.DataTable();
+            columns.forEach(name => {
+                dataTable.cells(null, name + ':name', {page: 'current'}).every(function () {
+                    const node = this.node();
+                    const value = getValue(this.data());
+                    if (!node || node.dataset.coverageBar || value === undefined) {
+                        return;
+                    }
+                    node.replaceChildren(createBar(node.textContent, value));
+                    node.dataset.coverageBar = 'true';
+                });
+            });
+        }
+
+        table.on('draw.dt', colorCells);
+        if ($.fn.dataTable.isDataTable(table)) {
+            colorCells();
+        }
+    }
+
     initializeFilesFilter();
     initializeExpressionFilter();
+    initializeCoverageColors();
     initializeColumnsDialog();
 });

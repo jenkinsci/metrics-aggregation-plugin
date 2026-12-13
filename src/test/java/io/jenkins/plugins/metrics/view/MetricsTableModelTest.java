@@ -121,6 +121,18 @@ class MetricsTableModelTest {
     }
 
     @Test
+    void shouldProvideCoverageColumns() {
+        assertThat(createModel().getCoverageColumns()).isEqualTo("LINE");
+
+        var withoutCoverage = new ModuleNode("project");
+        var file = new FileNode("A.java", "A.java");
+        file.addValue(new Value(Metric.WARNINGS, 1));
+        withoutCoverage.addChild(file);
+        assertThat(new MetricsTableModel(ID, withoutCoverage, List.of(), Locale.ENGLISH).getCoverageColumns())
+                .isEmpty();
+    }
+
+    @Test
     void shouldGroupFileMetricsWithoutProviderInOtherGroup() {
         var model = new MetricsTableModel(ID, createTree(), List.of(), Locale.ENGLISH);
 

@@ -154,3 +154,17 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+/* Coverage values with a colored bar, similar to the tables of the coverage plugin */
+.metrics-coverage-cell {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.metrics-coverage-cell__bar {
+    border: 1px solid var(--dark-grey);
+    border-radius: 10px;
+    padding: 1px 5px;
+    min-width: 4.5em; /* all percentages should use the same width */
+    text-align: right;
+}
