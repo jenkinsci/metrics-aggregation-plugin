@@ -1,0 +1,39 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <st:adjunct includes="io.jenkins.plugins.echarts"/>
+
+    <l:app-bar title="${it.tab.displayName}">
+      <div class="insights-scatter-controls">
+        <div class="insights-scatter-controls__item">
+          <span>${%metric-title}:</span>
+          <div class="jenkins-select">
+            <select id="histogram-metric" class="jenkins-select__input"/>
+          </div>
+        </div>
+      </div>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value="histogram"/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content">
+        <l:card title="${it.displayName}">
+          <div id="insights-histogram" class="insights-chart"
+               data-empty-label="${%empty}"
+               data-files-label="${%files}"
+               data-click-label="${%click}"
+               data-files-url="${rootURL}/${it.object.url}${it.tab.urlName}/files"/>
+        </l:card>
+      </div>
+    </div>
+
+    <st:bind var="insightsHistogramProxy" value="${it}"/>
+    <st:adjunct includes="io.jenkins.plugins.metrics.view.HistogramModel.histogram-model"/>
+  </l:run-subpage>
+
+</j:jelly>

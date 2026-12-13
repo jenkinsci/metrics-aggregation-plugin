@@ -172,10 +172,20 @@ public class ScatterModel implements ModelObject {
      * @return the value as a number
      */
     static double asDisplayValue(final Value value) {
-        if (isPercentage(value.getMetric()) && !(value instanceof Coverage || value instanceof Rate)) {
+        if (isFraction(value)) {
             return value.asDouble() * 100;
         }
         return value.asDouble();
+    }
+
+    /**
+     * Returns whether the specified value is a percentage that is stored as a fraction in the interval [0, 1].
+     *
+     * @param value the value to check
+     * @return {@code true} if the value is a fraction, {@code false} otherwise
+     */
+    static boolean isFraction(final Value value) {
+        return isPercentage(value.getMetric()) && !(value instanceof Coverage || value instanceof Rate);
     }
 
     /**

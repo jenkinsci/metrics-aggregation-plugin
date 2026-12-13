@@ -143,6 +143,15 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     }
 
     /**
+     * Returns the model of the histogram (URL {@code insights/histogram}).
+     *
+     * @return the model of the histogram
+     */
+    public HistogramModel getHistogram() {
+        return new HistogramModel(this, getTree(), aggregator.getProviders());
+    }
+
+    /**
      * Returns the model of the tree map (URL {@code insights/treemap}).
      *
      * @return the model of the tree map

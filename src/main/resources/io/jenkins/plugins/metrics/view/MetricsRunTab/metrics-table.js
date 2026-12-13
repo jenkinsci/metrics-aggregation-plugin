@@ -6,7 +6,8 @@
  *   local storage of the browser. The URL parameter 'filter' (e.g., the links of the overview) selects a filter as
  *   well.</li>
  *   <li>A filter for the files by an expression on their metrics, e.g., {@code LOC > 100 and LINE < 50} (see
- *   metrics-expression.js). The expression is stored in the local storage of the browser.</li>
+ *   metrics-expression.js). The expression is stored in the local storage of the browser. The URL parameter
+ *   'expression' (e.g., the links of the histogram) sets an expression as well.</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -233,6 +234,15 @@ jQuery3(document).ready(function ($) {
         }
     }
 
+    /**
+     * Returns the expression of the URL parameter 'expression'.
+     *
+     * @return {String|null} the expression of the URL, or null if the URL has no such parameter
+     */
+    function getRequestedExpression() {
+        return new URLSearchParams(window.location.search).get('expression');
+    }
+
     function storeExpression(expression) {
         try {
             localStorage.setItem(EXPRESSION_STORAGE_KEY, expression);
@@ -345,7 +355,8 @@ jQuery3(document).ready(function ($) {
             update();
         }
 
-        input.value = readStoredExpression();
+        const requested = getRequestedExpression();
+        input.value = requested === null ? readStoredExpression() : requested;
         update();
     }
 
