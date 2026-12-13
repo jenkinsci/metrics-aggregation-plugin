@@ -8,33 +8,18 @@
     const RING_SELECTOR = '.insights-ring';
     const GREEN_ID = 'overview-green';
     const RED_ID = 'overview-red';
-    const STORAGE_KEY = 'jenkins-metrics-aggregation-overview-thresholds';
-    const DEFAULT_THRESHOLDS = {green: 90, red: 70}; // same defaults as in the coverage plugin
+    const DEFAULT_THRESHOLDS = insightsColors.DEFAULT_COVERAGE_THRESHOLDS;
 
     function byId(id) {
         return document.getElementById(id);
     }
 
     function readStoredThresholds() {
-        try {
-            const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-            if (parsed && typeof parsed.green === 'number' && typeof parsed.red === 'number') {
-                return parsed;
-            }
-        }
-        catch (e) {
-            // ignore: storage is only a convenience
-        }
-        return DEFAULT_THRESHOLDS;
+        return insightsColors.getCoverageThresholds();
     }
 
     function storeThresholds(thresholds) {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(thresholds));
-        }
-        catch (e) {
-            // ignore: storage is only a convenience
-        }
+        insightsColors.storeCoverageThresholds(thresholds);
     }
 
     function readThresholds() {

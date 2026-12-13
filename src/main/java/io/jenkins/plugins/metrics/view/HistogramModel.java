@@ -4,7 +4,6 @@ import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Node;
 import edu.hm.hafner.coverage.Value;
-import edu.hm.hafner.echarts.HistogramBuckets;
 import hudson.model.ModelObject;
 import hudson.model.Run;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
@@ -12,7 +11,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import tools.jackson.databind.ObjectMapper;
@@ -22,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
  * The histogram shows the distribution of the values of a metric over all files: each bar counts the files whose
  * value is in the range of the bar. The metric can be selected on the client side (see {@code histogram-model.js}).
  * Percentages are distributed into the fixed buckets 0–9%, 10–19%, ..., 90–99%, and 100%. The absolute values of all
- * other metrics are distributed into the buckets that are computed by {@link HistogramBuckets}: at most 10 buckets
+ * other metrics are distributed into the buckets that are computed by {@link edu.hm.hafner.echarts.HistogramBuckets}: at most 10 buckets
  * with nice widths, using logarithmic buckets for skewed distributions. Files that do not provide a metric are
  * ignored.
  *
@@ -111,17 +109,11 @@ public class HistogramModel implements ModelObject {
     }
 
     private HistogramMetric createHistogram(final List<FileNode> files, final Metric metric) {
-        var values = files.stream()
-                .map(file -> file.getValue(metric))
-                .flatMap(Optional::stream)
-                .filter(value -> Double.isFinite(value.asDouble()))
-                .toList();
+        var distribution = new MetricDistribution(files, metric);
         if (metric.getUnit().isPercentage()) {
-            return createPercentageHistogram(metric, values);
+            return createPercentageHistogram(metric, distribution.getValues());
         }
-        var buckets = HistogramBuckets.distribute(values.stream()
-                .map(value -> (long) Math.floor(value.asDouble()))
-                .toList());
+        var buckets = distribution.getBuckets();
         return new HistogramMetric(
                 metric.name(),
                 metric.getDisplayName(),
