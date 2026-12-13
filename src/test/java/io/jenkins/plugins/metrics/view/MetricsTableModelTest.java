@@ -90,6 +90,37 @@ class MetricsTableModelTest {
     }
 
     @Test
+    void shouldShowPackageInsteadOfFolderIfFilesHavePackages() {
+        var tree = createTree();
+        var path = tree.getAllFileNodes().getFirst().getRelativePath();
+
+        var model = new MetricsTableModel(ID, tree, Map.of(path, "edu.hm.hafner"), List.of(), Locale.ENGLISH);
+
+        assertThat(model.hasPackages()).isTrue();
+        assertThat(model.getColumns())
+                .extracting(column -> getDefinition(column).get(NAME).asString())
+                .startsWith(MetricsTableModel.FILE_NAME, MetricsTableModel.PACKAGE, MetricsTableModel.FOLDER);
+        assertThat(getDefinition(model.getColumns().get(1)).has(VISIBLE)).isFalse();
+        assertThat(getDefinition(model.getColumns().get(2)).get(VISIBLE).asBoolean())
+                .isFalse();
+        assertThat(model.getColumnGroups().getFirst().getColumns())
+                .extracting(ColumnOption::getName, ColumnOption::isVisibleByDefault)
+                .containsExactly(tuple(MetricsTableModel.PACKAGE, true), tuple(MetricsTableModel.FOLDER, false));
+        assertThat(getRow(model, 0)).containsEntry(MetricsTableModel.PACKAGE, "edu.hm.hafner");
+        assertThat(getRow(model, 1)).containsEntry(MetricsTableModel.PACKAGE, MetricsTableModel.NO_VALUE);
+    }
+
+    @Test
+    void shouldShowFolderIfFilesHaveNoPackages() {
+        var model = createModel();
+
+        assertThat(model.hasPackages()).isFalse();
+        assertThat(model.getColumns())
+                .extracting(column -> getDefinition(column).get(NAME).asString())
+                .doesNotContain(MetricsTableModel.PACKAGE);
+    }
+
+    @Test
     void shouldGroupFileMetricsWithoutProviderInOtherGroup() {
         var model = new MetricsTableModel(ID, createTree(), List.of(), Locale.ENGLISH);
 

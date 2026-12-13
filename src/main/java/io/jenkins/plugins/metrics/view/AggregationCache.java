@@ -50,7 +50,7 @@ final class AggregationCache {
     private static AggregationResult aggregate(final Run<?, ?> run, final MetricsAggregator aggregator) {
         var log = new FilteredLog("Errors while aggregating the metrics of " + run.getFullDisplayName() + ":");
         var aggregation = aggregator.aggregate(run, log);
-        return new AggregationResult(aggregation.tree(), aggregation.folderValues(), log);
+        return new AggregationResult(aggregation.tree(), aggregation.folderValues(), aggregation.packages(), log);
     }
 
     /**
@@ -58,7 +58,9 @@ final class AggregationCache {
      *
      * @param tree the aggregated tree
      * @param folderValues the values of the folders that are not the aggregation of the values of their files
+     * @param packages the packages of the files, mapped by the relative path of the file
      * @param log the log of the aggregation
      */
-    record AggregationResult(ModuleNode tree, FolderValues folderValues, FilteredLog log) {}
+    record AggregationResult(
+            ModuleNode tree, FolderValues folderValues, Map<String, String> packages, FilteredLog log) {}
 }

@@ -72,7 +72,8 @@ can find files that are complex and badly tested at a glance.
 ![Table of files](images/files.png)
 
 The table shows one row for each file and one column for each metric. You can sort the table by any column and
-search for files.
+search for files. If the coverage plugin reports the packages of the files (e.g., the Java packages), the column
+**Package** is shown instead of the column **Folder** (both columns can be selected in the dialog **Columns**).
 
 - **Filter the files**: show all files, the source files only (files with coverage or software metrics), or the
   files with warnings. The source files are shown by default.

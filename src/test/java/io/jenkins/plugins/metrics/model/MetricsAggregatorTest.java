@@ -212,6 +212,32 @@ class MetricsAggregatorTest {
     }
 
     @Test
+    void shouldProvidePackagesOfProviders() {
+        var coverage = new ModuleNode("coverage");
+        coverage.findOrCreatePackageNode("edu.hm.hafner").addChild(createFile(PATH, new Value(Metric.LOC, 1)));
+        var unknown = new ModuleNode("unknown");
+        unknown.findOrCreatePackageNode("-").addChild(createFile("B.java", new Value(Metric.LOC, 2)));
+        var other = new ModuleNode("other");
+        other.findOrCreatePackageNode("other.package").addChild(createFile(PATH, new Value(Metric.COMMITS, 3)));
+        var warnings = createTree("C.java", new Value(Metric.WARNINGS, 3));
+
+        var jenkins = mock(JenkinsFacade.class);
+        var providers = List.of(
+                createProvider("Coverage", coverage),
+                createProvider("Unknown", unknown),
+                createProvider("Other", other),
+                createProvider("Warnings", warnings));
+        when(jenkins.getExtensionsFor(MetricsProvider.class)).thenReturn(providers);
+
+        var aggregation = new MetricsAggregator(jenkins).aggregate(createRun(), createLog());
+
+        assertThat(aggregation.tree().getAllFileNodes()).hasSize(3);
+        assertThat(aggregation.packages())
+                .as("the package of the first provider is used, unknown packages and files without package are skipped")
+                .containsExactly(Map.entry(PATH, "edu.hm.hafner"));
+    }
+
+    @Test
     void shouldMapPathsOfJacocoReportToWorkspacePaths() {
         var log = createLog();
 
