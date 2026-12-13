@@ -168,3 +168,8 @@
     min-width: 4.5em; /* all percentages should use the same width */
     text-align: right;
 }
+
+/* Outliers of absolute metrics: the files in the last bucket of the histogram */
+.metrics-outlier-cell {
+    font-weight: var(--font-bold-weight, 600);
+}

@@ -16,7 +16,7 @@
 
       <div class="insights-content">
         <l:card title="${%Files}">
-          <div data-coverage-columns="${model.coverageColumns}">
+          <div data-coverage-columns="${model.coverageColumns}" data-outlier-thresholds="${model.outlierThresholds}">
             <dt:table model="${model}"/>
           </div>
         </l:card>

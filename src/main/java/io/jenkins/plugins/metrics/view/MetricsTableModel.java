@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Table model that shows the aggregated metrics of all files: one row for each file and one column for each metric.
@@ -124,6 +125,24 @@ public class MetricsTableModel extends TableModel {
                 .filter(metric -> metric.getType() == MetricValueType.COVERAGE)
                 .map(Metric::name)
                 .collect(Collectors.joining(","));
+    }
+
+    /**
+     * Returns the thresholds of the outliers of the absolute metrics of this table, as JSON. The files whose value is
+     * greater than or equal to the threshold of a metric are the files in the last bucket of the histogram of this
+     * metric (see {@link MetricDistribution#getOutlierThreshold()}). These values are highlighted in the browser.
+     *
+     * @return the thresholds, mapped by the name of the metric (converted to a JSON string)
+     */
+    public String getOutlierThresholds() {
+        var files = tree.getAllFileNodes();
+        Map<String, Double> thresholds = new LinkedHashMap<>();
+        for (Metric metric : getMetrics()) {
+            new MetricDistribution(files, metric)
+                    .getOutlierThreshold()
+                    .ifPresent(threshold -> thresholds.put(metric.name(), threshold));
+        }
+        return new ObjectMapper().writeValueAsString(thresholds);
     }
 
     /**

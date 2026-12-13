@@ -10,6 +10,8 @@
  *   'expression' (e.g., the links of the histogram) sets an expression as well.</li>
  *   <li>Coverage values are shown with a bar that is colored between red, yellow, and green. The colors use the
  *   thresholds of the overview (see insights-colors.js).</li>
+ *   <li>The outliers of absolute metrics (e.g., the lines of code or the warnings) are highlighted with a red badge:
+ *   the files in the last bucket of the histogram of the metric (see MetricDistribution).</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -411,8 +413,63 @@ jQuery3(document).ready(function ($) {
         }
     }
 
+    /**
+     * Highlights the outliers of the absolute metrics with a red badge: the values that are greater than or equal to
+     * the threshold of the metric. Only the cells of the current page are highlighted, each cell is checked once.
+     */
+    function initializeOutliers() {
+        const container = table.closest('[data-outlier-thresholds]');
+        let thresholds = {};
+        try {
+            thresholds = JSON.parse(container.attr('data-outlier-thresholds') || '{}');
+        }
+        catch (e) {
+            return; // no valid thresholds, nothing to highlight
+        }
+        const columns = Object.keys(thresholds);
+        if (columns.length === 0) {
+            return;
+        }
+        const red = insightsColors.getColors().red;
+
+        function createBadge(text) {
+            const outer = document.createElement('div');
+            outer.className = 'metrics-coverage-cell';
+            const inner = document.createElement('div');
+            inner.className = 'metrics-coverage-cell__bar metrics-outlier-cell';
+            inner.style.backgroundColor = red + COVERAGE_ALPHA;
+            inner.textContent = text;
+            outer.appendChild(inner);
+            return outer;
+        }
+
+        function highlightCells() {
+            const dataTable = table.DataTable();
+            columns.forEach(name => {
+                dataTable.cells(null, name + ':name', {page: 'current'}).every(function () {
+                    const node = this.node();
+                    if (!node || node.dataset.outlier) {
+                        return;
+                    }
+                    node.dataset.outlier = 'checked';
+                    const value = getValue(this.data());
+                    if (value !== undefined && value >= thresholds[name]) {
+                        node.replaceChildren(createBadge(node.textContent));
+                        node.dataset.outlier = 'true';
+                    }
+                });
+            });
+        }
+
+        table.on('draw.dt', highlightCells);
+        if ($.fn.dataTable.isDataTable(table)) {
+            highlightCells();
+        }
+    }
+
     initializeFilesFilter();
     initializeExpressionFilter();
     initializeCoverageColors();
+    initializeOutliers();
     initializeColumnsDialog();
 });

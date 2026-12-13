@@ -121,6 +121,23 @@ class MetricsTableModelTest {
     }
 
     @Test
+    void shouldProvideOutlierThresholdsOfAbsoluteMetrics() {
+        var tree = new ModuleNode("project");
+        var values = List.of(1, 1, 1, 2, 2, 3, 4, 6, 8, 12, 15, 30, 45, 80, 200);
+        for (int index = 0; index < values.size(); index++) {
+            var file = new FileNode("F" + index + ".java", "F" + index + ".java");
+            file.addValue(new Value(Metric.WARNINGS, values.get(index)));
+            file.addValue(new Value(Metric.TESTS, values.get(index)));
+            tree.addChild(file);
+        }
+
+        var model = new MetricsTableModel(ID, tree, List.of(), Locale.ENGLISH);
+
+        assertThat(model.getOutlierThresholds()).isEqualTo("{\"WARNINGS\":200.0}");
+        assertThat(createModel().getOutlierThresholds()).isEqualTo("{}");
+    }
+
+    @Test
     void shouldProvideCoverageColumns() {
         assertThat(createModel().getCoverageColumns()).isEqualTo("LINE");
 
