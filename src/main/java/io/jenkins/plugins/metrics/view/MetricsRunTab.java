@@ -164,7 +164,9 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     @Override
     public TableModel getTableModel(final String id) {
         if (FILES_TABLE_ID.equals(id)) {
-            return new MetricsTableModel(id, getTree(), aggregator.getProviders(), Functions.getCurrentLocale());
+            var result = getResult();
+            return new MetricsTableModel(
+                    id, result.tree(), result.packages(), aggregator.getProviders(), Functions.getCurrentLocale());
         }
         throw new NoSuchElementException("No such table with id " + id);
     }

@@ -21,7 +21,9 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Table model that shows the aggregated metrics of all files: one row for each file and one column for each metric.
@@ -33,6 +35,7 @@ import org.apache.commons.lang3.StringUtils;
 public class MetricsTableModel extends TableModel {
     static final String FILE_NAME = "fileName";
     static final String FOLDER = "folder";
+    static final String PACKAGE = "package";
     static final String NO_VALUE = "-";
 
     /** Property of a row that marks source files, i.e. files with coverage or software metrics. */
@@ -54,6 +57,7 @@ public class MetricsTableModel extends TableModel {
 
     private final String id;
     private final Node tree;
+    private final Map<String, String> packages;
     private final List<MetricsProvider> providers;
     private final Locale locale;
 
@@ -67,10 +71,29 @@ public class MetricsTableModel extends TableModel {
      */
     public MetricsTableModel(
             final String id, final Node tree, final List<MetricsProvider> providers, final Locale locale) {
+        this(id, tree, Map.of(), providers, locale);
+    }
+
+    /**
+     * Creates a new {@link MetricsTableModel}.
+     *
+     * @param id the ID of the table
+     * @param tree the aggregated tree of metrics
+     * @param packages the packages of the files, mapped by the relative path of the file
+     * @param providers the providers of the metrics
+     * @param locale the locale to format the values
+     */
+    public MetricsTableModel(
+            final String id,
+            final Node tree,
+            final Map<String, String> packages,
+            final List<MetricsProvider> providers,
+            final Locale locale) {
         super();
 
         this.id = id;
         this.tree = tree;
+        this.packages = Map.copyOf(packages);
         this.providers = List.copyOf(providers);
         this.locale = locale;
     }
@@ -92,6 +115,37 @@ public class MetricsTableModel extends TableModel {
     }
 
     /**
+     * Returns the names of the columns that show coverage values. These values are shown with a colored bar in the
+     * browser.
+     *
+     * @return the names of the coverage columns, separated by commas
+     */
+    public String getCoverageColumns() {
+        return getMetrics().stream()
+                .filter(metric -> metric.getType() == MetricValueType.COVERAGE)
+                .map(Metric::name)
+                .collect(Collectors.joining(","));
+    }
+
+    /**
+     * Returns the thresholds of the outliers of the absolute metrics of this table, as JSON. The files whose value is
+     * greater than or equal to the threshold of a metric are the files in the last bucket of the histogram of this
+     * metric (see {@link MetricDistribution#getOutlierThreshold()}). These values are highlighted in the browser.
+     *
+     * @return the thresholds, mapped by the name of the metric (converted to a JSON string)
+     */
+    public String getOutlierThresholds() {
+        var files = tree.getAllFileNodes();
+        Map<String, Double> thresholds = new LinkedHashMap<>();
+        for (Metric metric : getMetrics()) {
+            new MetricDistribution(files, metric)
+                    .getOutlierThreshold()
+                    .ifPresent(threshold -> thresholds.put(metric.name(), threshold));
+        }
+        return new ObjectMapper().writeValueAsString(thresholds);
+    }
+
+    /**
      * Returns the providers that report at least one of the metrics of this table.
      *
      * @return the providers of the metrics in this table
@@ -104,6 +158,16 @@ public class MetricsTableModel extends TableModel {
     }
 
     /**
+     * Returns whether at least one file of the table has a package. Then the package is shown by default instead of the
+     * folder.
+     *
+     * @return {@code true} if there are packages, {@code false} otherwise
+     */
+    public boolean hasPackages() {
+        return tree.getAllFileNodes().stream().map(FileNode::getRelativePath).anyMatch(packages::containsKey);
+    }
+
+    /**
      * Returns the groups of columns that can be shown or hidden by the user. The file name is always visible, so it is
      * not part of these groups. Coverage metrics and software metrics are grouped by their type, the metrics of files
      * (e.g., warnings or commit statistics) are grouped by their provider.
@@ -112,8 +176,13 @@ public class MetricsTableModel extends TableModel {
      */
     public List<ColumnGroup> getColumnGroups() {
         List<ColumnGroup> groups = new ArrayList<>();
-        groups.add(new ColumnGroup(
-                "file", Messages.Group_File(), List.of(new ColumnOption(FOLDER, Messages.Column_Folder(), true))));
+        var hasPackages = hasPackages();
+        List<ColumnOption> fileColumns = new ArrayList<>();
+        if (hasPackages) {
+            fileColumns.add(new ColumnOption(PACKAGE, Messages.Column_Package(), true));
+        }
+        fileColumns.add(new ColumnOption(FOLDER, Messages.Column_Folder(), !hasPackages));
+        groups.add(new ColumnGroup("file", Messages.Group_File(), fileColumns));
         groups.addAll(new MetricGroups(getMetrics(), providers).getGroups());
         return groups;
     }
@@ -177,10 +246,19 @@ public class MetricsTableModel extends TableModel {
                 .withDataPropertyKey(FILE_NAME)
                 .withName(FILE_NAME)
                 .build());
+        var hasPackages = hasPackages();
+        if (hasPackages) {
+            columns.add(new ColumnBuilder()
+                    .withHeaderLabel(Messages.Column_Package())
+                    .withDataPropertyKey(PACKAGE)
+                    .withName(PACKAGE)
+                    .build());
+        }
         columns.add(new ColumnBuilder()
                 .withHeaderLabel(Messages.Column_Folder())
                 .withDataPropertyKey(FOLDER)
                 .withName(FOLDER)
+                .withVisible(!hasPackages)
                 .build());
         for (Metric metric : getMetrics()) {
             columns.add(new ColumnBuilder()
@@ -208,6 +286,7 @@ public class MetricsTableModel extends TableModel {
     private Map<String, Object> createRow(final FileNode file, final NavigableSet<Metric> metrics) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put(FILE_NAME, file.getName());
+        row.put(PACKAGE, packages.getOrDefault(file.getRelativePath(), NO_VALUE));
         row.put(FOLDER, getFolder(file.getRelativePath()));
         row.put(SOURCE_FILE, isSourceFile(file));
         row.put(WITH_WARNINGS, hasWarnings(file));

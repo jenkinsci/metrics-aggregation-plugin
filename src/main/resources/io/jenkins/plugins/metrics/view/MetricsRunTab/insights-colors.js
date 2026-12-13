@@ -1,10 +1,45 @@
 /*
- * Computes the colors of the values in the views of the insights tab (tree map and overview). The colors are
+ * Computes the colors of the values in the views of the insights tab (tree map, overview, and table of the files). The colors are
  * interpolated between the Jenkins colors red, yellow, and green using two thresholds: the value from which on a
  * result is fully green and the value from which on a result is fully red.
  */
 window.insightsColors = (function () {
     const FALLBACK_COLORS = {red: '#e6001f', yellow: '#ffc300', green: '#1ea64b'};
+    const COVERAGE_THRESHOLDS_KEY = 'jenkins-metrics-aggregation-overview-thresholds';
+    const DEFAULT_COVERAGE_THRESHOLDS = {green: 90, red: 70}; // same defaults as in the coverage plugin
+
+    /**
+     * Returns the thresholds for the colors of coverage values. The thresholds can be changed by the user in the
+     * overview and are stored in the local storage of the browser.
+     *
+     * @return {{green: Number, red: Number}} the thresholds
+     */
+    function getCoverageThresholds() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(COVERAGE_THRESHOLDS_KEY));
+            if (parsed && typeof parsed.green === 'number' && typeof parsed.red === 'number') {
+                return parsed;
+            }
+        }
+        catch (e) {
+            // ignore: storage is only a convenience
+        }
+        return DEFAULT_COVERAGE_THRESHOLDS;
+    }
+
+    /**
+     * Stores the thresholds for the colors of coverage values.
+     *
+     * @param {{green: Number, red: Number}} thresholds the thresholds
+     */
+    function storeCoverageThresholds(thresholds) {
+        try {
+            localStorage.setItem(COVERAGE_THRESHOLDS_KEY, JSON.stringify(thresholds));
+        }
+        catch (e) {
+            // ignore: storage is only a convenience
+        }
+    }
 
     function getColors() {
         const style = getComputedStyle(document.body);
@@ -49,5 +84,12 @@ window.insightsColors = (function () {
         return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000000' : '#ffffff';
     }
 
-    return {getColors, getFillColor, getTextColor};
+    return {
+        getColors,
+        getFillColor,
+        getTextColor,
+        getCoverageThresholds,
+        storeCoverageThresholds,
+        DEFAULT_COVERAGE_THRESHOLDS
+    };
 })();
