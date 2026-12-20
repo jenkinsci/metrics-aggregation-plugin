@@ -7,6 +7,7 @@ import edu.hm.hafner.util.FilteredLog;
 import hudson.Extension;
 import hudson.model.Run;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -19,6 +20,8 @@ import java.util.Set;
 @Extension
 public class SoftwareMetricsProvider extends MetricsProvider {
     static final String ID = "metrics";
+    static final Set<Metric> METRICS =
+            Collections.unmodifiableSet(EnumSet.range(Metric.LOC, Metric.WEIGHED_METHOD_COUNT));
 
     @Override
     public String getId() {
@@ -32,7 +35,7 @@ public class SoftwareMetricsProvider extends MetricsProvider {
 
     @Override
     public Set<Metric> getProvidedMetrics() {
-        return EnumSet.range(Metric.LOC, Metric.WEIGHED_METHOD_COUNT);
+        return EnumSet.copyOf(METRICS);
     }
 
     @Override
