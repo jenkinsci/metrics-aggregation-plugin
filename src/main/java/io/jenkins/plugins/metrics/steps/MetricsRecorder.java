@@ -42,7 +42,6 @@ import org.kohsuke.stapler.DataBoundSetter;
  *
  * @author Ullrich Hafner
  */
-@SuppressWarnings("PMD.DataClass")
 public class MetricsRecorder extends Recorder {
     static final String DEFAULT_PATTERN = "**/metrics.xml";
 
