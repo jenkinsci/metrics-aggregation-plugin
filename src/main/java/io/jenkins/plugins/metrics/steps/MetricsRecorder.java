@@ -256,6 +256,11 @@ public class MetricsRecorder extends Recorder {
         }
     }
 
+    @Override
+    public Descriptor getDescriptor() {
+        return (Descriptor) super.getDescriptor();
+    }
+
     /**
      * Descriptor for this recorder: defines the context and the UI elements.
      */
