@@ -38,6 +38,23 @@ public class SoftwareMetricsProvider extends MetricsProvider {
         return EnumSet.copyOf(METRICS);
     }
 
+    /**
+     * Returns whether the software metrics recorded with {@code recordMetrics} contain values of the specified metric.
+     * Other providers that report software metrics as well (e.g., the coverage plugin with the parser {@code METRICS})
+     * use this method to skip these metrics.
+     *
+     * @param run
+     *         the build to check
+     * @param metric
+     *         the metric to check
+     * @return {@code true} if the recorded software metrics contain the metric, {@code false} otherwise
+     */
+    @Override
+    public boolean reportsMetric(final Run<?, ?> run, final Metric metric) {
+        return run.getActions(MetricsBuildAction.class).stream()
+                .anyMatch(action -> action.getProjectValue(metric).isPresent());
+    }
+
     @Override
     public Node createTree(final Run<?, ?> run, final FilteredLog log) {
         var root = new ModuleNode(getDisplayName());

@@ -103,7 +103,11 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
 
         var build = buildSuccessfully(job);
 
-        var tree = new SoftwareMetricsProvider().createTree(build, new FilteredLog("Errors"));
+        var provider = new SoftwareMetricsProvider();
+        assertThat(provider.reportsMetric(build, Metric.NCSS)).isTrue();
+        assertThat(provider.reportsMetric(build, Metric.TESTS)).isFalse();
+
+        var tree = provider.createTree(build, new FilteredLog("Errors"));
         assertThat(getPaths(tree)).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
         assertThat(tree.getAllFileNodes())
                 .allSatisfy(file -> assertThat(file.getParentName()).isEqualTo("edu.hm.hafner.util"));
