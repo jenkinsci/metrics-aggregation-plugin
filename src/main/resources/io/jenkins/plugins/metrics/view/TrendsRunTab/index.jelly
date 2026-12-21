@@ -11,16 +11,16 @@
         <label for="trends-builds">${%builds-title}:</label>
         <input id="trends-builds" class="jenkins-input" type="number" min="2" step="1"/>
       </div>
-      <button type="button" id="trends-add" class="jenkins-button jenkins-button--primary trends-edit-only">
+      <button type="button" id="trends-add" class="jenkins-button jenkins-button--primary trends-edit-only trends-app-bar-button">
         <l:icon src="symbol-add-outline plugin-ionicons-api"/>
         ${%add-chart}
       </button>
-      <button type="button" id="trends-reset" class="jenkins-button jenkins-button--tertiary trends-edit-only">
+      <button type="button" id="trends-reset" class="jenkins-button jenkins-button--tertiary trends-edit-only trends-app-bar-button">
         <l:icon src="symbol-refresh-outline plugin-ionicons-api"/>
         ${%reset}
       </button>
       <!-- both labels are part of the button: changing the text of the focused button shows a text cursor in Chrome -->
-      <button type="button" id="trends-edit" class="jenkins-button trends-edit-button">
+      <button type="button" id="trends-edit" class="jenkins-button trends-app-bar-button">
         <l:icon src="symbol-options-outline plugin-ionicons-api"/>
         <span class="trends-view-only">${%customize}</span>
         <span class="trends-edit-only">${%done}</span>

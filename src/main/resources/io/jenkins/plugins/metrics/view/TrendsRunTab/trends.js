@@ -639,7 +639,11 @@
         dialog.modal(gallery, {title: template.dataset.title, maxWidth: '900px'});
         const dialogElement = gallery.closest('dialog');
         if (dialogElement) {
-            dialogElement.addEventListener('close', disposePreview);
+            dialogElement.addEventListener('close', () => {
+                disposePreview();
+                // the dialog is removed after closing, so the focus would be lost
+                document.getElementById('trends-add').focus({preventScroll: true});
+            });
         }
         select(0);
         gallery.focus();
