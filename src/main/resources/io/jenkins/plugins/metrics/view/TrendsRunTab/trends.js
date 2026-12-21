@@ -639,11 +639,17 @@
         dialog.modal(gallery, {title: template.dataset.title, maxWidth: '900px'});
         const dialogElement = gallery.closest('dialog');
         if (dialogElement) {
-            dialogElement.addEventListener('close', () => {
-                disposePreview();
-                // the dialog is removed after closing, so the focus would be lost
-                document.getElementById('trends-add').focus({preventScroll: true});
-            });
+            // Jenkins does not close the dialog: it handles the cancel event, plays an animation, and then removes the
+            // open dialog from the document (no close event). Chrome then moves the selection of the removed dialog to
+            // the next text of the page and shows a blinking text cursor there. This listener is registered after the
+            // listener of Jenkins, so it runs after the dialog has been removed.
+            dialogElement.addEventListener('cancel', () => {
+                dialogElement.addEventListener('animationend', () => {
+                    disposePreview();
+                    window.getSelection().removeAllRanges();
+                    document.getElementById('trends-add').focus({preventScroll: true});
+                }, {once: true});
+            }, {once: true});
         }
         select(0);
         gallery.focus();
