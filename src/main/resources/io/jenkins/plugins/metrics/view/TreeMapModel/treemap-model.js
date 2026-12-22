@@ -1,4 +1,4 @@
-/* global insightsTreeMapProxy, insightsColors, echarts, echartsJenkinsApi */
+/* global insightsTreeMapProxy, insightsColors, insightsFiles, echarts, echartsJenkinsApi */
 
 /*
  * Renders the tree map of the insights tab: the folders and files of the workspace, the size of each file is given by
@@ -145,6 +145,7 @@
             name: node.name,
             value: node.value,
             path: node.path,
+            fileId: node.fileId,
             metricText: node.metricText,
             sizeText: node.sizeText,
             itemStyle: isFolder ? {color: fill, borderColor: fill, borderWidth: 4} : {color: fill},
@@ -160,6 +161,12 @@
             levels.push({itemStyle: {gapWidth: 1}});
         }
         return levels;
+    }
+
+    function createChart(element) {
+        const chart = echarts.init(element);
+        chart.on('click', insightsFiles.openSelected);
+        return chart;
     }
 
     function renderChart() {
@@ -178,7 +185,7 @@
         const root = toChartNode(currentTree, thresholds, insightsColors.getColors());
 
         fitChartToViewport(element);
-        const chart = echarts.getInstanceByDom(element) || echarts.init(element);
+        const chart = echarts.getInstanceByDom(element) || createChart(element);
         chart.setOption({
             tooltip: {
                 formatter: function (info) {

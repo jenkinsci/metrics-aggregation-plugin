@@ -42,6 +42,8 @@ public class MetricsTableModel extends TableModel {
     static final String SOURCE_FILE = "sourceFile";
     /** Property of a row that marks files with warnings of static analysis tools. */
     static final String WITH_WARNINGS = "withWarnings";
+    /** The ID of the file that is used by the client to create the link to the details of the file. */
+    static final String FILE_ID = "fileId";
 
     static final String ALL_FILES_FILTER = "all";
     static final String SOURCE_FILES_FILTER = "source";
@@ -288,6 +290,7 @@ public class MetricsTableModel extends TableModel {
         row.put(FILE_NAME, file.getName());
         row.put(PACKAGE, packages.getOrDefault(file.getRelativePath(), NO_VALUE));
         row.put(FOLDER, getFolder(file.getRelativePath()));
+        row.put(FILE_ID, FileModel.createId(file.getRelativePath()));
         row.put(SOURCE_FILE, isSourceFile(file));
         row.put(WITH_WARNINGS, hasWarnings(file));
         for (Metric metric : metrics) {

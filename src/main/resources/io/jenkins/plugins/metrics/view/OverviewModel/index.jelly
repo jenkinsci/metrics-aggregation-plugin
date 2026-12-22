@@ -133,7 +133,11 @@
                 </j:choose>
                 <div class="insights-overview__value">${summary.fileCount}</div>
                 <div class="insights-overview__value">${summary.worstValue}</div>
-                <div class="insights-overview__object" tooltip="${summary.worstFile}">${summary.worstFile}</div>
+                <div class="insights-overview__object" tooltip="${summary.worstFile}">
+                  <j:if test="${!summary.worstFile.isEmpty()}">
+                    <a href="${tabUrl}/file/${summary.worstFileId}/">${summary.worstFile}</a>
+                  </j:if>
+                </div>
               </j:forEach>
             </div>
           </l:card>

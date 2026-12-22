@@ -1,0 +1,64 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:dt="/data-tables">
+
+  <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
+
+  <l:run-subpage>
+    <l:app-bar title="${it.displayName}">
+      <a href="${rootURL}/${it.object.url}${it.tab.urlName}/files" class="insights-file__path"
+         tooltip="${%back-to-files}">${it.path}</a>
+    </l:app-bar>
+
+    <div class="insights-body">
+      <j:set var="active" value="files"/>
+      <st:include it="${it.tab}" page="insights-sidepanel.jelly"/>
+
+      <div class="insights-content insights-overview">
+
+        <l:card title="${%Metrics}">
+          <div class="insights-file__groups">
+            <j:forEach var="group" items="${it.metricGroups}">
+              <div>
+                <div class="insights-overview__header">${group.name()}</div>
+                <dl class="insights-file__metrics">
+                  <j:forEach var="metric" items="${group.values()}">
+                    <dt>${metric.name()}</dt>
+                    <dd>${metric.value()}</dd>
+                  </j:forEach>
+                </dl>
+              </div>
+            </j:forEach>
+          </div>
+        </l:card>
+
+        <j:if test="${it.hasMethods()}">
+          <l:card title="${%Methods}">
+            <dt:table model="${it.getTableModel('insights-methods')}"/>
+          </l:card>
+        </j:if>
+
+        <l:card title="${%Source code}">
+          <j:choose>
+            <j:when test="${!it.hasPermissionToViewSourceCode()}">
+              <p>${%permission-denied}</p>
+            </j:when>
+            <j:when test="${!it.sourceCodeAvailable}">
+              <p>${%source-unavailable}</p>
+              <ul>
+                <li>${%reason-retention}</li>
+                <li>${%reason-not-found}</li>
+                <li>${%reason-skipped}</li>
+                <li>${%reason-old-build}</li>
+              </ul>
+            </j:when>
+            <j:otherwise>
+              <st:include it="${it.sourceCode}" page="content.jelly"/>
+            </j:otherwise>
+          </j:choose>
+        </l:card>
+
+      </div>
+    </div>
+  </l:run-subpage>
+
+</j:jelly>
