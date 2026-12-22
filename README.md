@@ -182,9 +182,15 @@ recordMetrics pattern: '**/target/metrics.xml'
 | `failOnError`         | Set the result of the step to failure if errors are reported, e.g., if no files are found       |
 | `enabledForFailure`   | Record the metrics for failed builds as well                                                    |
 | `skipSymbolicLinks`   | Do not follow symbolic links while scanning the workspace                                       |
+| `sourceCodeEncoding`  | Encoding of the source code files (default: the encoding of the agent)                          |
+| `sourceDirectories`   | Additional folders with the source code files, e.g., `[[path: 'src/main/java']]`                 |
+| `sourceCodeRetention` | Which builds keep their source code files: `NEVER`, `LAST_BUILD` (default), `EVERY_BUILD`, or `MODIFIED` |
 
-The paths of the files in the `metrics.xml` files are made relative to the workspace, so they match the files of the
-other plugins.
+The step stores the source code files of the metrics in the central source code store of the build (provided by the
+[Prism API](https://github.com/jenkinsci/prism-api-plugin) plugin). This store is shared with the other plugins, e.g.,
+the coverage and the warnings plugins: a file that has already been stored by another plugin is stored only once.
+The paths in the `metrics.xml` files can be absolute, relative to the workspace, or relative to one of the source
+directories. They are made relative to the workspace, so they match the files of the other plugins.
 
 ## Adding a metrics source
 
