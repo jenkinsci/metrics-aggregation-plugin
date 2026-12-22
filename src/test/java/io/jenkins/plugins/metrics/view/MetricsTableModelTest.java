@@ -111,6 +111,22 @@ class MetricsTableModelTest {
     }
 
     @Test
+    void shouldShowSpecialCharactersInNames() {
+        var tree = new ModuleNode("project");
+        var path = "src/<folder>/<A> & B.java";
+        var file = new FileNode("<A> & B.java", path);
+        file.addValue(new Value(Metric.WARNINGS, 1));
+        tree.addChild(file);
+
+        var model = new MetricsTableModel(ID, tree, Map.of(path, "<package>"), List.of(), Locale.ENGLISH);
+
+        assertThat(getRow(model, 0))
+                .containsEntry(MetricsTableModel.FILE_NAME, "&lt;A&gt; &amp; B.java")
+                .containsEntry(MetricsTableModel.FOLDER, "src/&lt;folder&gt;")
+                .containsEntry(MetricsTableModel.PACKAGE, "&lt;package&gt;");
+    }
+
+    @Test
     void shouldShowFolderIfFilesHaveNoPackages() {
         var model = createModel();
 

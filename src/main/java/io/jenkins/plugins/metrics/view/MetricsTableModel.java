@@ -4,6 +4,7 @@ import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Metric.MetricValueType;
 import edu.hm.hafner.coverage.Node;
+import hudson.Util;
 import io.jenkins.plugins.datatables.DetailedCell;
 import io.jenkins.plugins.datatables.TableColumn;
 import io.jenkins.plugins.datatables.TableColumn.ColumnBuilder;
@@ -287,9 +288,9 @@ public class MetricsTableModel extends TableModel {
 
     private Map<String, Object> createRow(final FileNode file, final NavigableSet<Metric> metrics) {
         Map<String, Object> row = new LinkedHashMap<>();
-        row.put(FILE_NAME, file.getName());
-        row.put(PACKAGE, packages.getOrDefault(file.getRelativePath(), NO_VALUE));
-        row.put(FOLDER, getFolder(file.getRelativePath()));
+        row.put(FILE_NAME, Util.escape(file.getName()));
+        row.put(PACKAGE, Util.escape(packages.getOrDefault(file.getRelativePath(), NO_VALUE)));
+        row.put(FOLDER, Util.escape(getFolder(file.getRelativePath())));
         row.put(FILE_ID, FileModel.createId(file.getRelativePath()));
         row.put(SOURCE_FILE, isSourceFile(file));
         row.put(WITH_WARNINGS, hasWarnings(file));
