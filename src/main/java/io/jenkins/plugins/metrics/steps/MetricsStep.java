@@ -51,7 +51,7 @@ public class MetricsStep extends Step implements Serializable {
     private boolean enabledForFailure;
     private boolean skipSymbolicLinks;
     private String sourceCodeEncoding = StringUtils.EMPTY;
-    private SourceCodeDirectory[] sourceDirectories = new SourceCodeDirectory[0];
+    private List<SourceCodeDirectory> sourceDirectories = List.of();
     private SourceCodeRetention sourceCodeRetention = SourceCodeRetention.LAST_BUILD;
 
     /**
@@ -160,11 +160,11 @@ public class MetricsStep extends Step implements Serializable {
 
     @DataBoundSetter
     public void setSourceDirectories(final List<SourceCodeDirectory> sourceDirectories) {
-        this.sourceDirectories = sourceDirectories.toArray(new SourceCodeDirectory[0]);
+        this.sourceDirectories = List.copyOf(sourceDirectories);
     }
 
     public List<SourceCodeDirectory> getSourceDirectories() {
-        return List.of(sourceDirectories);
+        return sourceDirectories;
     }
 
     @DataBoundSetter
