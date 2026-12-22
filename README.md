@@ -89,8 +89,8 @@ search for files. If the coverage plugin reports the packages of the files (e.g.
 
 #### Details of a file
 
-Click the name of a file in the table (or a file in the treemap, the scatter plot, or the worst files of the overview)
-to open the details of this file:
+Click the name of a file in the table (or a file in the scatter plot or the worst files of the overview) to open the
+details of this file:
 
 - **Metrics**: the values of all metrics of the file.
 - **Methods**: the methods of the file with their metrics. Click the line of a method to show it in the source code. If
