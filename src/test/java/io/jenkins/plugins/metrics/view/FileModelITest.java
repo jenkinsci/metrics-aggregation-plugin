@@ -2,11 +2,20 @@ package io.jenkins.plugins.metrics.view;
 
 import static org.assertj.core.api.Assertions.*;
 
+import edu.hm.hafner.coverage.FileNode;
+import edu.hm.hafner.coverage.Metric;
+import edu.hm.hafner.coverage.ModuleNode;
+import edu.hm.hafner.coverage.Node;
+import edu.hm.hafner.coverage.Value;
+import edu.hm.hafner.util.FilteredLog;
+import hudson.ExtensionList;
 import hudson.model.Run;
 import hudson.model.TopLevelItem;
+import io.jenkins.plugins.metrics.model.MetricsProvider;
 import io.jenkins.plugins.util.IntegrationTestWithJenkinsPerSuite;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Set;
 import org.htmlunit.html.HtmlPage;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.junit.jupiter.api.Test;
@@ -45,6 +54,25 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
     }
 
     @Test
+    void shouldLinkWorstFileOfOverview() throws IOException, SAXException {
+        var build = recordMetrics(createPipeline());
+
+        var providers = ExtensionList.lookup(MetricsProvider.class);
+        var provider = new WarningsProvider();
+        providers.add(provider);
+        try (var client = getJenkins().createWebClient()) {
+            client.getOptions().setJavaScriptEnabled(false);
+            var overview = client.getPage(build, "insights");
+            HtmlPage details = overview.getAnchorByText(ENSURE).click();
+
+            assertThat(details.getUrl().getPath()).endsWith("/insights/file/" + FileModel.createId(ENSURE) + "/");
+            assertThat(details.asXml()).contains(WarningsProvider.NAME);
+        } finally {
+            providers.remove(provider);
+        }
+    }
+
+    @Test
     void shouldReportUnknownFile() throws Exception {
         var build = recordMetrics(createPipeline());
 
@@ -75,6 +103,37 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
         try (var client = getJenkins().createWebClient()) {
             client.getOptions().setJavaScriptEnabled(false);
             return client.getPage(build, "insights/file/" + FileModel.createId(path) + "/");
+        }
+    }
+
+    /**
+     * Provides the warnings of a file, since the overview shows the worst file for the metrics of files only.
+     */
+    private static class WarningsProvider extends MetricsProvider {
+        private static final String NAME = "Warnings of test";
+
+        @Override
+        public String getId() {
+            return "test";
+        }
+
+        @Override
+        public String getDisplayName() {
+            return NAME;
+        }
+
+        @Override
+        public Set<Metric> getProvidedMetrics() {
+            return Set.of(Metric.WARNINGS);
+        }
+
+        @Override
+        public Node createTree(final Run<?, ?> run, final FilteredLog log) {
+            var root = new ModuleNode(NAME);
+            var file = new FileNode("Ensure.java", ENSURE);
+            file.addValue(new Value(Metric.WARNINGS, 1));
+            root.addChild(file);
+            return root;
         }
     }
 }

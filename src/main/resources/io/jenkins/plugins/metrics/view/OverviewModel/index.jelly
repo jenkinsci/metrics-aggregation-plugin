@@ -7,6 +7,7 @@
   <j:set var="softwareMetrics" value="${it.softwareMetrics}"/>
 
   <l:run-subpage>
+    <j:set var="tabUrl" value="${rootURL}/${it.tab.run.url}${it.tab.urlName}"/>
     <l:app-bar title="${it.tab.displayName}">
       <j:if test="${!coverageSummaries.isEmpty()}">
         <div class="insights-scatter-controls">
@@ -32,7 +33,6 @@
         <div class="insights-overview__row">
         <l:card title="${%Files}">
           <div class="insights-overview__counts">
-            <j:set var="tabUrl" value="${rootURL}/${it.tab.run.url}${it.tab.urlName}"/>
             <j:forEach var="count" items="${it.fileCounts}">
               <div class="insights-overview__count">
                 <j:choose>
