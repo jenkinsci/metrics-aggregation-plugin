@@ -1,0 +1,18 @@
+<div>
+    Select the strategy that should be used to store the source code files of the metrics. The files are stored in
+    the central source code store of the build, which is shared with other plugins (e.g., the coverage or warnings
+    plugin): a file that has already been stored by another plugin is not stored twice.
+
+    The following options are supported:
+
+    <dl>
+        <dt>NEVER</dt>
+        <dd>Never store source code files.</dd>
+        <dt>LAST_BUILD</dt>
+        <dd>Store source code files of the last build, delete the files of older builds.</dd>
+        <dt>EVERY_BUILD</dt>
+        <dd>Store source code files for all builds, never delete those files automatically.</dd>
+        <dt>MODIFIED</dt>
+        <dd>Store only changed source code files for all builds, never delete those files automatically.</dd>
+    </dl>
+</div>

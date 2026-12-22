@@ -1,0 +1,30 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:f="/lib/form" xmlns:p="/prism">
+
+  <f:entry title="${%title.pattern}" field="pattern">
+    <f:textbox default="**/metrics.xml"/>
+  </f:entry>
+
+  <f:advanced>
+    <f:entry field="ignoreParsingErrors">
+      <f:checkbox title="${%title.ignoreParsingErrors}"/>
+    </f:entry>
+    <f:entry field="failOnError">
+      <f:checkbox title="${%title.failOnError}"/>
+    </f:entry>
+    <f:entry field="enabledForFailure">
+      <f:checkbox title="${%title.enabledForFailure}"/>
+    </f:entry>
+    <f:entry field="skipSymbolicLinks">
+      <f:checkbox title="${%title.skipSymbolicLinks}"/>
+    </f:entry>
+
+    <f:section title="${%title.sourceCode}">
+      <p:sourceConfig/>
+      <f:entry title="${%title.sourceCodeRetention}" field="sourceCodeRetention">
+        <f:select default="LAST_BUILD"/>
+      </f:entry>
+    </f:section>
+  </f:advanced>
+
+</j:jelly>

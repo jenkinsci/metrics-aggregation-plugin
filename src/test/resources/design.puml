@@ -8,9 +8,11 @@ skinparam component {
 
 [Model] <<..metrics.model>>
 [Providers] <<..metrics.providers>>
+[Steps] <<..metrics.steps>>
 [View] <<..metrics.view>>
 
 [Providers] --> [Model]
+[Steps] --> [Model]
 [View] --> [Model]
 
 @enduml

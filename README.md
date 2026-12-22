@@ -140,6 +140,7 @@ The metrics are collected from the following plugins. Install the plugins that y
 | [Coverage](https://github.com/jenkinsci/coverage-plugin)                  | Code coverage (line, branch, instruction, ...), mutation coverage, tests, software metrics (lines of code, complexity, ...) |
 | [Warnings Next Generation](https://github.com/jenkinsci/warnings-ng-plugin) | Number of warnings and errors of all static analysis results                                                  |
 | [JUnit](https://github.com/jenkinsci/junit-plugin)                        | Number of tests and test success rate of each test class                                                      |
+| This plugin (step `recordMetrics`)                                        | Software metrics of `metrics.xml` files (lines of code, NCSS, complexity, cohesion, ...)                     |
 | [Forensics API](https://github.com/jenkinsci/forensics-api-plugin) (e.g., with [Git Forensics](https://github.com/jenkinsci/git-forensics-plugin)) | Number of authors, number of commits, and code churn                                                          |
 
 The trend charts are currently provided by the JUnit plugin (passed, skipped, and failed tests, duration of the tests),
@@ -161,6 +162,34 @@ The files of the different plugins are matched by their paths relative to the wo
   tests of the coverage plugin are used.
 - The forensics plugins report paths relative to the root of the repository. So the repository needs to be checked
   out into the root of the workspace.
+
+## Recording software metrics
+
+The step `recordMetrics` reads the software metrics of `metrics.xml` files (the same format as the parser `METRICS` of
+the coverage plugin) and stores them in the build. The metrics are then
+shown in the views of this plugin. The step can be used in pipelines and in freestyle jobs (post-build action
+**Record software metrics**):
+
+```groovy
+recordMetrics pattern: '**/target/metrics.xml'
+```
+
+| Parameter             | Description                                                                                     |
+|-----------------------|-------------------------------------------------------------------------------------------------|
+| `pattern`             | Ant-style pattern of the files to parse, relative to the workspace (default: `**/metrics.xml`) |
+| `ignoreParsingErrors` | Skip the parts of a file that cannot be parsed instead of aborting the step                     |
+| `failOnError`         | Set the result of the step to failure if errors are reported, e.g., if no files are found       |
+| `enabledForFailure`   | Record the metrics for failed builds as well                                                    |
+| `skipSymbolicLinks`   | Do not follow symbolic links while scanning the workspace                                       |
+| `sourceCodeEncoding`  | Encoding of the source code files (default: the encoding of the agent)                          |
+| `sourceDirectories`   | Additional folders with the source code files, e.g., `[[path: 'src/main/java']]`                 |
+| `sourceCodeRetention` | Which builds keep their source code files: `NEVER`, `LAST_BUILD` (default), `EVERY_BUILD`, or `MODIFIED` |
+
+The step stores the source code files of the metrics in the central source code store of the build (provided by the
+[Prism API](https://github.com/jenkinsci/prism-api-plugin) plugin). This store is shared with the other plugins, e.g.,
+the coverage and the warnings plugins: a file that has already been stored by another plugin is stored only once.
+The paths in the `metrics.xml` files can be absolute, relative to the workspace, or relative to one of the source
+directories. They are made relative to the workspace, so they match the files of the other plugins.
 
 ## Adding a metrics source
 
