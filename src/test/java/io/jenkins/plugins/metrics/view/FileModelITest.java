@@ -59,7 +59,7 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
 
         var providers = ExtensionList.lookup(MetricsProvider.class);
         var provider = new WarningsProvider();
-        providers.add(provider);
+        providers.add(0, provider);
         try (var client = getJenkins().createWebClient()) {
             client.getOptions().setJavaScriptEnabled(false);
             var overview = client.getPage(build, "insights");
