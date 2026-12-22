@@ -168,7 +168,8 @@ body.trends-editing .trends-tile__expand {
     display: none !important;
 }
 
-.trends-edit-button {
+/* Chrome shows a text cursor in the label of a button if the focus is lost (e.g., after closing the gallery) */
+.trends-app-bar-button {
     user-select: none;
 }
 

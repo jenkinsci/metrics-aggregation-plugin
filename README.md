@@ -143,7 +143,8 @@ The metrics are collected from the following plugins. Install the plugins that y
 | This plugin (step `recordMetrics`)                                        | Software metrics of `metrics.xml` files (lines of code, NCSS, complexity, cohesion, ...)                     |
 | [Forensics API](https://github.com/jenkinsci/forensics-api-plugin) (e.g., with [Git Forensics](https://github.com/jenkinsci/git-forensics-plugin)) | Number of authors, number of commits, and code churn                                                          |
 
-The trend charts are currently provided by the JUnit plugin (passed, skipped, and failed tests, duration of the tests),
+The trend charts are currently provided by this plugin (software metrics recorded with `recordMetrics`, e.g., lines of
+code and complexity), the JUnit plugin (passed, skipped, and failed tests, duration of the tests),
 the coverage plugin (coverage and software metrics), the warnings plugin (warnings by severity, new versus fixed
 warnings), and the forensics plugins (files, lines of code and churn, added and deleted lines, authors and commits).
 

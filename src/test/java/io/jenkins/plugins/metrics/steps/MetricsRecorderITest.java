@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.*;
 import edu.hm.hafner.coverage.FileNode;
 import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Node;
+import edu.hm.hafner.echarts.ChartModelConfiguration;
 import edu.hm.hafner.util.FilteredLog;
+import hudson.model.Node.Mode;
 import hudson.model.Result;
 import hudson.model.Run;
 import hudson.model.TopLevelItem;
+import io.jenkins.plugins.metrics.model.TrendChartDefinition;
 import io.jenkins.plugins.prism.SourceStore;
 import io.jenkins.plugins.util.IntegrationTestWithJenkinsPerSuite;
 import java.io.IOException;
@@ -50,6 +53,7 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
     @Test
     void shouldRecordMetricsOnAgent() {
         var agent = createAgent("metrics-agent");
+        agent.setMode(Mode.EXCLUSIVE); // the other tests run on the controller
         var job = createPipeline();
         var workspace = getAgentWorkspace(agent, job).getRemote();
         createFileInAgentWorkspace(
@@ -86,6 +90,7 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
     @Test
     void shouldStoreSourceFilesOnAgent() {
         var agent = createAgent("metrics-store-agent");
+        agent.setMode(Mode.EXCLUSIVE); // the other tests run on the controller
         var job = createPipeline();
         var workspace = getAgentWorkspace(agent, job).getRemote();
         createFileInAgentWorkspace(
@@ -180,11 +185,55 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
 
         var build = buildSuccessfully(job);
 
-        var tree = new SoftwareMetricsProvider().createTree(build, new FilteredLog("Errors"));
+        var provider = new SoftwareMetricsProvider();
+        assertThat(provider.reportsMetric(build, Metric.NCSS)).isTrue();
+        assertThat(provider.reportsMetric(build, Metric.TESTS)).isFalse();
+
+        var tree = provider.createTree(build, new FilteredLog("Errors"));
         assertThat(getPaths(tree)).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
         assertThat(tree.getAllFileNodes())
                 .allSatisfy(file -> assertThat(file.getParentName()).isEqualTo("edu.hm.hafner.util"));
         assertThat(tree.getValue(Metric.NCSS)).isPresent();
+    }
+
+    @Test
+    void shouldStoreProjectValuesAndCreateTrendCharts() {
+        var job = createPipeline();
+        createMetricsInWorkspace(job);
+        job.setDefinition(createPipelineScript("""
+                node {
+                    recordMetrics()
+                }
+                """));
+
+        buildSuccessfully(job);
+        var build = buildSuccessfully(job);
+
+        var action = build.getAction(MetricsBuildAction.class);
+        assertThat(action).isNotNull();
+        assertThat(action.getProjectValue(Metric.NCSS))
+                .isEqualTo(action.getResult().getValue(Metric.NCSS));
+        assertThat(action.getProjectValue(Metric.TESTS)).isEmpty();
+
+        var charts = new SoftwareMetricsTrendChartProvider().createCharts(build);
+        assertThat(charts)
+                .extracting(TrendChartDefinition::getId)
+                .contains(Metric.NCSS.name(), Metric.CYCLOMATIC_COMPLEXITY.name())
+                .doesNotContain(Metric.TESTS.name());
+        assertThat(charts)
+                .filteredOn(TrendChartDefinition::isVisibleByDefault)
+                .extracting(TrendChartDefinition::getId)
+                .containsExactly(Metric.CYCLOMATIC_COMPLEXITY.name());
+        assertThat(charts).allSatisfy(chart -> assertThat(chart.getUrl()).contains("insights"));
+
+        var ncss = charts.stream()
+                .filter(chart -> Metric.NCSS.name().equals(chart.getId()))
+                .findFirst()
+                .orElseThrow();
+        var value = action.getProjectValue(Metric.NCSS).orElseThrow().asDouble();
+        assertThat(ncss.createModel(new ChartModelConfiguration()))
+                .contains("\"buildNumbers\":[1,2]")
+                .contains("\"data\":[%s,%s]".formatted(value, value));
     }
 
     @Test
