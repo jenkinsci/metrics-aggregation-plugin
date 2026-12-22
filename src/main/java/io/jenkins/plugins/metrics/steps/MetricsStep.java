@@ -51,7 +51,10 @@ public class MetricsStep extends Step implements Serializable {
     private boolean enabledForFailure;
     private boolean skipSymbolicLinks;
     private String sourceCodeEncoding = StringUtils.EMPTY;
+
+    @SuppressWarnings("serial")
     private List<SourceCodeDirectory> sourceDirectories = List.of();
+
     private SourceCodeRetention sourceCodeRetention = SourceCodeRetention.LAST_BUILD;
 
     /**
