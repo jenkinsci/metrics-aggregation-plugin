@@ -9,7 +9,11 @@ import edu.hm.hafner.util.FilteredLog;
 import hudson.model.Result;
 import hudson.model.Run;
 import hudson.model.TopLevelItem;
+import io.jenkins.plugins.prism.SourceStore;
 import io.jenkins.plugins.util.IntegrationTestWithJenkinsPerSuite;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -22,6 +26,8 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
     private static final String ORIGINAL_FOLDER = "/home/jenkins/test";
     private static final String ENSURE = "src/main/java/edu/hm/hafner/util/Ensure.java";
     private static final String FILTERED_LOG = "src/main/java/edu/hm/hafner/util/FilteredLog.java";
+    private static final String ENSURE_CONTENT = "public class Ensure {}";
+    private static final String FILTERED_LOG_CONTENT = "public class FilteredLog {}";
 
     @Test
     void shouldRecordMetricsInPipeline() {
@@ -57,6 +63,81 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
         var build = buildSuccessfully(job);
 
         assertThat(getPaths(getResult(build))).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
+    }
+
+    @Test
+    void shouldStoreSourceFilesInPipeline() {
+        var job = createPipeline();
+        createMetricsInWorkspace(job);
+        createSourceFilesInWorkspace(job);
+        job.setDefinition(createPipelineScript("""
+                node {
+                    recordMetrics()
+                }
+                """));
+
+        var build = buildSuccessfully(job);
+
+        assertThat(getConsoleLog(build)).contains("Storing 2 source code files for 'metrics'");
+        assertThat(getPaths(getResult(build))).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
+        assertThatFilesAreStored(build);
+    }
+
+    @Test
+    void shouldStoreSourceFilesOnAgent() {
+        var agent = createAgent("metrics-store-agent");
+        var job = createPipeline();
+        var workspace = getAgentWorkspace(agent, job).getRemote();
+        createFileInAgentWorkspace(
+                agent, job, "target/" + METRICS_FILE, toString(METRICS_FILE).replace(ORIGINAL_FOLDER, workspace));
+        createFileInAgentWorkspace(agent, job, ENSURE, ENSURE_CONTENT);
+        createFileInAgentWorkspace(agent, job, FILTERED_LOG, FILTERED_LOG_CONTENT);
+        job.setDefinition(createPipelineScript("""
+                node('metrics-store-agent') {
+                    recordMetrics()
+                }
+                """));
+
+        var build = buildSuccessfully(job);
+
+        assertThat(getPaths(getResult(build))).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
+        assertThatFilesAreStored(build);
+    }
+
+    @Test
+    void shouldResolveRelativePathsWithSourceDirectories() {
+        var job = createPipeline();
+        createFileInWorkspace(
+                job, "target/" + METRICS_FILE, toString(METRICS_FILE).replace(ORIGINAL_FOLDER + "/src/main/java/", ""));
+        createSourceFilesInWorkspace(job);
+        job.setDefinition(createPipelineScript("""
+                node {
+                    recordMetrics sourceDirectories: [[path: 'src/main/java']]
+                }
+                """));
+
+        var build = buildSuccessfully(job);
+
+        assertThat(getPaths(getResult(build))).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
+        assertThatFilesAreStored(build);
+    }
+
+    @Test
+    void shouldNotStoreSourceFilesIfRetentionIsNever() {
+        var job = createPipeline();
+        createMetricsInWorkspace(job);
+        createSourceFilesInWorkspace(job);
+        job.setDefinition(createPipelineScript("""
+                node {
+                    recordMetrics sourceCodeRetention: 'NEVER'
+                }
+                """));
+
+        var build = buildSuccessfully(job);
+
+        assertThat(getConsoleLog(build)).contains("Skipping the storage of source code files (retention is NEVER)");
+        assertThat(getPaths(getResult(build))).containsExactlyInAnyOrder(ENSURE, FILTERED_LOG);
+        assertThat(SourceStore.of(build).find(ENSURE)).isEmpty();
     }
 
     @Test
@@ -135,6 +216,29 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
         var workspace = getWorkspace(job).getRemote();
         createFileInWorkspace(
                 job, "target/" + METRICS_FILE, toString(METRICS_FILE).replace(ORIGINAL_FOLDER, workspace));
+    }
+
+    private void createSourceFilesInWorkspace(final TopLevelItem job) {
+        createFileInWorkspace(job, ENSURE, ENSURE_CONTENT);
+        createFileInWorkspace(job, FILTERED_LOG, FILTERED_LOG_CONTENT);
+    }
+
+    private void assertThatFilesAreStored(final Run<?, ?> build) {
+        var store = SourceStore.of(build);
+        assertThat(readStoredFile(store, ENSURE)).isEqualTo(ENSURE_CONTENT);
+        assertThat(readStoredFile(store, FILTERED_LOG)).isEqualTo(FILTERED_LOG_CONTENT);
+        assertThat(store.find(ENSURE))
+                .hasValueSatisfying(
+                        file -> assertThat(file.getConsumers()).containsExactly(MetricsRecorder.SOURCE_STORE_CONSUMER));
+    }
+
+    private String readStoredFile(final SourceStore store, final String path) {
+        var file = store.find(path).orElseThrow();
+        try (var reader = store.openReader(file)) {
+            return IOUtils.toString(reader);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     private Node getResult(final Run<?, ?> build) {
