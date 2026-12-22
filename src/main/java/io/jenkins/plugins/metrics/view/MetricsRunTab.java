@@ -12,6 +12,7 @@ import io.jenkins.plugins.metrics.model.MetricsAggregator;
 import java.util.NoSuchElementException;
 import jenkins.management.Badge;
 import jenkins.model.Tab;
+import org.kohsuke.stapler.HttpResponses;
 import org.kohsuke.stapler.bind.JavaScriptMethod;
 import tools.jackson.databind.ObjectMapper;
 
@@ -21,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * @author Ullrich Hafner
  */
+@SuppressWarnings("checkstyle:ClassDataAbstractionCoupling") // the tab creates the models of all views
 public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     static final String URL = "insights";
     static final String FILES_TABLE_ID = "metrics-files";
@@ -159,6 +161,21 @@ public class MetricsRunTab extends Tab implements AsyncTableContentProvider {
     public TreeMapModel getTreemap() {
         var result = getResult();
         return new TreeMapModel(this, result.tree(), result.folderValues(), aggregator.getProviders());
+    }
+
+    /**
+     * Returns the details of the file with the specified ID, see {@link FileModel#createId(String)}.
+     *
+     * @param id the ID of the file
+     * @return the details of the file
+     */
+    @SuppressWarnings("unused") // Called by Stapler: insights/file/<id>
+    public FileModel getFile(final String id) {
+        return getTree().getAllFileNodes().stream()
+                .filter(file -> FileModel.createId(file.getRelativePath()).equals(id))
+                .findFirst()
+                .map(file -> new FileModel(this, file, aggregator.getProviders()))
+                .orElseThrow(HttpResponses::notFound);
     }
 
     @Override

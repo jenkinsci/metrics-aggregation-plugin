@@ -435,6 +435,15 @@ public class OverviewModel implements ModelObject {
             return worstFile;
         }
 
+        /**
+         * Returns the ID of the file with the worst value, see {@link FileModel#createId(String)}.
+         *
+         * @return the ID
+         */
+        public String getWorstFileId() {
+            return FileModel.createId(worstFile);
+        }
+
         public String getWorstValue() {
             return worstValue;
         }

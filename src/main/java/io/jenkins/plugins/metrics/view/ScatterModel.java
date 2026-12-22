@@ -125,6 +125,10 @@ public class ScatterModel implements ModelObject {
         var data = new ScatterData(
                 files.stream().map(FileNode::getName).toList(),
                 files.stream().map(FileNode::getRelativePath).toList(),
+                files.stream()
+                        .map(FileNode::getRelativePath)
+                        .map(FileModel::createId)
+                        .toList(),
                 groups,
                 values);
         return new ObjectMapper().writeValueAsString(data);
@@ -193,11 +197,16 @@ public class ScatterModel implements ModelObject {
      *
      * @param names the file names
      * @param paths the relative paths of the files
+     * @param ids the IDs of the files, see {@link FileModel#createId(String)}
      * @param groups the groups of the metrics, used to structure the selection of the metrics
      * @param metrics the metric values
      */
     public record ScatterData(
-            List<String> names, List<String> paths, List<ScatterGroup> groups, List<ScatterMetric> metrics) {}
+            List<String> names,
+            List<String> paths,
+            List<String> ids,
+            List<ScatterGroup> groups,
+            List<ScatterMetric> metrics) {}
 
     /**
      * A group of metrics.

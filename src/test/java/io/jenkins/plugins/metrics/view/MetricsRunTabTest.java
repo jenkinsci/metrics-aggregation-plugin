@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.kohsuke.stapler.HttpResponses.HttpResponseException;
 
 /**
  * Tests the class {@link MetricsRunTab}.
@@ -121,6 +122,19 @@ class MetricsRunTabTest {
         new MetricsRunTab(run, aggregator).getTree();
 
         verify(aggregator, times(2)).aggregate(eq(run), any());
+    }
+
+    @Test
+    void shouldFindFileById() {
+        var tab = new MetricsRunTab(mock(Run.class), createAggregator(createTree()));
+
+        var file = tab.getFile(FileModel.createId("src/A.java"));
+
+        assertThat(file.getTab()).isSameAs(tab);
+        assertThat(file.getPath()).isEqualTo("src/A.java");
+        assertThat(tab.getTableRows(MetricsRunTab.FILES_TABLE_ID))
+                .contains("\"fileId\":\"" + FileModel.createId("src/A.java") + "\"");
+        assertThatExceptionOfType(HttpResponseException.class).isThrownBy(() -> tab.getFile("unknown"));
     }
 
     @Test

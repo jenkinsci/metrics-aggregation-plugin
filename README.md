@@ -87,6 +87,19 @@ search for files. If the coverage plugin reports the packages of the files (e.g.
   one group for each source of file metrics). You can toggle individual metrics or whole groups, or switch back to
   the default metrics.
 
+#### Details of a file
+
+Click the name of a file in the table (or a file in the scatter plot or the worst files of the overview) to open the
+details of this file:
+
+- **Metrics**: the values of all metrics of the file.
+- **Methods**: the methods of the file with their metrics. Click the line of a method to show it in the source code. If
+  software metrics have been recorded for the methods, then only these methods are shown. Otherwise, the methods of
+  the coverage reports are shown.
+- **Source code**: the source code of the file. It is available only if one of the steps `recordMetrics`,
+  `recordCoverage`, or `recordIssues` stored the file in the build (see the option `sourceCodeRetention` of these
+  steps). By default, the source code is stored for the last build only.
+
 #### Log Messages
 
 The log shows the information and error messages of the aggregation: the number of files of each plugin, and the

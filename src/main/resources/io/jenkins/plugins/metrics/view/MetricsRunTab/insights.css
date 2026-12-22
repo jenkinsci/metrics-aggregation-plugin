@@ -209,3 +209,30 @@
     background: transparent;
 }
 
+/* Details of a file */
+.insights-file__path {
+    overflow-wrap: anywhere;
+}
+
+.insights-file__groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: var(--section-padding);
+}
+
+.insights-file__metrics {
+    display: grid;
+    grid-template-columns: 1fr max-content;
+    gap: 4px 24px;
+    margin: 6px 0 0;
+}
+
+.insights-file__metrics dt {
+    font-weight: normal;
+}
+
+.insights-file__metrics dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}

@@ -1,4 +1,4 @@
-/* global jQuery3, dialog, MetricsExpression, insightsColors */
+/* global jQuery3, dialog, MetricsExpression, insightsColors, insightsFiles */
 /**
  * Controls of the metrics table:
  * <ul>
@@ -12,6 +12,7 @@
  *   thresholds of the overview (see insights-colors.js).</li>
  *   <li>The outliers of absolute metrics (e.g., the lines of code or the warnings) are highlighted with a red badge:
  *   the files in the last bucket of the histogram of the metric (see MetricDistribution).</li>
+ *   <li>The names of the files link to the details of the file (see FileModel).</li>
  *   <li>A dialog to select the visible columns of the metrics table. The dialog shows the columns in groups: each
  *   group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
  *   columns is stored by DataTables (see TableConfiguration#stateSave).</li>
@@ -366,6 +367,32 @@ jQuery3(document).ready(function ($) {
     }
 
     /**
+     * Links the names of the files to the details of the file. The links are not part of the data of the table, so
+     * they do not affect the search. Only the cells of the current page are linked, each cell is linked once.
+     */
+    function initializeFileLinks() {
+        function linkCells() {
+            const dataTable = table.DataTable();
+            dataTable.cells(null, 'fileName:name', {page: 'current'}).every(function () {
+                const node = this.node();
+                if (!node || node.dataset.fileLink) {
+                    return;
+                }
+                const link = document.createElement('a');
+                link.href = insightsFiles.getUrl(dataTable.row(this.index().row).data().fileId);
+                link.append(...node.childNodes);
+                node.replaceChildren(link);
+                node.dataset.fileLink = 'true';
+            });
+        }
+
+        table.on('draw.dt', linkCells);
+        if ($.fn.dataTable.isDataTable(table)) {
+            linkCells();
+        }
+    }
+
+    /**
      * Shows the coverage values with a colored bar: the width of the bar is the coverage, the color is interpolated
      * between red, yellow, and green. Only the cells of the current page are colored, each cell is colored once.
      */
@@ -467,6 +494,7 @@ jQuery3(document).ready(function ($) {
         }
     }
 
+    initializeFileLinks();
     initializeFilesFilter();
     initializeExpressionFilter();
     initializeCoverageColors();

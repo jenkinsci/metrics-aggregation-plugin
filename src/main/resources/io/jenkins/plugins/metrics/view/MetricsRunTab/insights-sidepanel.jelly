@@ -9,7 +9,7 @@
   <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.insights"/>
 
   <j:set var="tabUrl" value="${rootURL}/${it.run.url}${it.urlName}"/>
-  <div class="app-page-body__sidebar insights-sidebar" data-active-task="${active}">
+  <div class="app-page-body__sidebar insights-sidebar" data-active-task="${active}" data-tab-url="${tabUrl}">
     <l:tasks>
       <l:task title="${%Overview}"
               icon="symbol-grid-outline plugin-ionicons-api"

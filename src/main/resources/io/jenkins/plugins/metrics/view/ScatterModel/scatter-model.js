@@ -1,4 +1,4 @@
-/* global insightsScatterProxy, echarts, echartsJenkinsApi */
+/* global insightsScatterProxy, insightsFiles, echarts, echartsJenkinsApi */
 
 /*
  * Renders the scatter plot of the insights tab: one point per file, the X- and Y-coordinates are the values of two
@@ -174,6 +174,7 @@
         const points = included.map(index => ({
             name: dataSet.names[index],
             path: dataSet.paths[index],
+            fileId: dataSet.ids[index],
             value: [xMetric.values[index], yMetric.values[index]],
             size: sizeMetric ? sizeMetric.values[index] : undefined,
             symbolSize: sizeOf(index)
@@ -212,6 +213,12 @@
         };
     }
 
+    function createChart(element) {
+        const chart = echarts.init(element);
+        chart.on('click', insightsFiles.openSelected);
+        return chart;
+    }
+
     function renderChart() {
         const element = byId(CHART_ID);
         if (!element || !dataSet || dataSet.metrics.length === 0) {
@@ -231,7 +238,7 @@
         store('size', sizeMetric ? sizeMetric.id : CONSTANT_SIZE);
 
         fitChartToViewport(element);
-        const chart = echarts.getInstanceByDom(element) || echarts.init(element);
+        const chart = echarts.getInstanceByDom(element) || createChart(element);
         chart.setOption(createChartOption(xMetric, yMetric, sizeMetric), true);
         chart.resize();
     }
