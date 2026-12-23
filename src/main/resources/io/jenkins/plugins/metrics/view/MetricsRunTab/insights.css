@@ -259,4 +259,5 @@
     margin: 0 -16px;
     padding: 10px 16px;
     background: var(--card-background, var(--background));
+    user-select: none;
 }

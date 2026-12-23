@@ -35,6 +35,16 @@
     }
 
     /*
+     * Removes an empty selection: the browser might show it as a blinking text cursor. Selected text is preserved.
+     */
+    function removeTextCursor() {
+        const selection = window.getSelection();
+        if (selection.isCollapsed) {
+            selection.removeAllRanges();
+        }
+    }
+
+    /*
      * Positions the checkboxes below the tabs of the build: the height of the tabs depends on the width of the window.
      */
     function updatePosition(bar, tabs) {
@@ -75,6 +85,7 @@
                 }
                 storeHiddenLayers(changed);
                 updateMarkers(changed);
+                removeTextCursor();
             });
         });
         updateMarkers(hiddenLayers);
