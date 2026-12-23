@@ -162,15 +162,18 @@ public class FileModel extends DefaultAsyncTableContentProvider implements Model
     }
 
     /**
-     * Returns the view that shows the source code of the file. If the user does not have the permission to view the
-     * source code, then a view with a corresponding message is returned.
+     * Returns the view that shows the source code of the file, together with the markers of all plugins (e.g., the
+     * warnings and the coverage of the lines). If the user does not have the permission to view the source code, then a
+     * view with a corresponding message is returned.
      *
      * @return the view of the source code
      */
     public ModelObject getSourceCode() {
-        var builder = new SourceCodeViewModel.Builder(getObject(), getPath());
+        var builder = new SourceCodeViewModel.Builder(getObject(), getPath()).withoutCollapsing();
         try {
-            return builder.build(readLines().stream());
+            var lines = readLines();
+            findSourceFile().ifPresent(builder::withMarkersOfProviders);
+            return builder.build(lines.stream());
         } catch (IOException exception) {
             return builder.withPlainText().build(Stream.of(ExceptionUtils.getMessage(exception)));
         }
