@@ -99,6 +99,8 @@ details of this file:
 - **Source code**: the source code of the file. It is available only if one of the steps `recordMetrics`,
   `recordCoverage`, or `recordIssues` stored the file in the build (see the option `sourceCodeRetention` of these
   steps). By default, the source code is stored for the last build only.
+  The warnings, the coverage of the lines, and the mutations that have not been killed are shown in the source code if the
+  corresponding plugins are installed. Use the checkboxes to show or hide the results of each plugin.
 
 #### Log Messages
 

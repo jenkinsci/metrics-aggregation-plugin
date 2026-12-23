@@ -12,9 +12,14 @@ import hudson.ExtensionList;
 import hudson.model.Run;
 import hudson.model.TopLevelItem;
 import io.jenkins.plugins.metrics.model.MetricsProvider;
+import io.jenkins.plugins.prism.Marker.MarkerBuilder;
+import io.jenkins.plugins.prism.SourceFile;
+import io.jenkins.plugins.prism.SourceMarkerProvider;
+import io.jenkins.plugins.prism.SourceMarkers;
 import io.jenkins.plugins.util.IntegrationTestWithJenkinsPerSuite;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 import org.htmlunit.html.HtmlPage;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
@@ -42,6 +47,25 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
                 .contains(ENSURE, "insights-methods", "prism-source")
                 .contains("public class Ensure { /* &lt;b&gt;source&lt;/b&gt; */ }")
                 .contains("insights/files");
+    }
+
+    @Test
+    void shouldShowMarkersOfOtherPlugins() throws IOException, SAXException {
+        var job = createPipeline();
+        createFileInWorkspace(job, ENSURE, "public class Ensure { }");
+        var build = recordMetrics(job);
+        assertThat(getPage(build, ENSURE).asXml()).doesNotContain("insights-file__layers");
+
+        var providers = ExtensionList.lookup(SourceMarkerProvider.class);
+        var provider = new TestMarkerProvider();
+        providers.add(0, provider);
+        try {
+            assertThat(getPage(build, ENSURE).asXml())
+                    .contains("insights-file__layers", "data-layer=\"test\"", TestMarkerProvider.NAME)
+                    .contains("test-marker-of-" + ENSURE, "data-marker-provider=\"test\"");
+        } finally {
+            providers.remove(provider);
+        }
     }
 
     @Test
@@ -134,6 +158,31 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
             file.addValue(new Value(Metric.WARNINGS, 1));
             root.addChild(file);
             return root;
+        }
+    }
+
+    /**
+     * Provides a single marker for each file.
+     */
+    private static class TestMarkerProvider extends SourceMarkerProvider {
+        private static final String NAME = "Markers of test";
+
+        @Override
+        public String getId() {
+            return "test";
+        }
+
+        @Override
+        public String getDisplayName() {
+            return NAME;
+        }
+
+        @Override
+        public SourceMarkers createMarkers(final Run<?, ?> run, final SourceFile file) {
+            return new SourceMarkers(List.of(new MarkerBuilder()
+                    .withId("marker-of-" + file.getPath())
+                    .withLineStart(1)
+                    .build()));
         }
     }
 }

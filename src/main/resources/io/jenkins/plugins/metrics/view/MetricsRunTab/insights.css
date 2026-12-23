@@ -236,3 +236,11 @@
     font-weight: 600;
     text-align: right;
 }
+
+.insights-file__layers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    margin-bottom: 12px;
+}

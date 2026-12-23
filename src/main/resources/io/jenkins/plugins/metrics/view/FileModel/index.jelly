@@ -1,5 +1,6 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:dt="/data-tables">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:dt="/data-tables"
+         xmlns:f="/lib/form">
 
   <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
 
@@ -52,7 +53,19 @@
               </ul>
             </j:when>
             <j:otherwise>
-              <st:include it="${it.sourceCode}" page="content.jelly"/>
+              <j:set var="sourceCode" value="${it.sourceCode}"/>
+              <j:if test="${!sourceCode.markerProviders.isEmpty()}">
+                <st:adjunct includes="io.jenkins.plugins.metrics.view.FileModel.file-model"/>
+                <div class="insights-file__layers" role="group" aria-label="${%layers}">
+                  <span>${%layers}:</span>
+                  <j:forEach var="provider" items="${sourceCode.markerProviders}">
+                    <div data-layer="${provider.id}">
+                      <f:checkbox id="insights-layer-${provider.id}" title="${provider.displayName}" checked="true"/>
+                    </div>
+                  </j:forEach>
+                </div>
+              </j:if>
+              <st:include it="${sourceCode}" page="content.jelly"/>
             </j:otherwise>
           </j:choose>
         </l:card>
