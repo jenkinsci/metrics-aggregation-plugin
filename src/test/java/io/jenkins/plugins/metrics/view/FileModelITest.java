@@ -104,11 +104,8 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
             client.getOptions().setJavaScriptEnabled(false);
             var treeMap = client.getPage(build, "insights/treemap");
 
-            assertThat(treeMap.getElementById("treemap-details-hint").getTextContent())
-                    .contains("Click a file");
-            var link = treeMap.getElementById("treemap-details-link");
-            assertThat(link.hasAttribute("hidden")).isTrue();
-            assertThat(link.getTextContent()).contains("Details of");
+            assertThat(treeMap.getElementById("treemap-details").getTextContent())
+                    .contains("Click a file", "Details of");
         }
     }
 

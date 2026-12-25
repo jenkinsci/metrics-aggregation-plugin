@@ -1,5 +1,5 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout" xmlns:c="/charts">
 
   <st:header name="Content-Type" value="text/html;charset=UTF-8"/>
 
@@ -62,10 +62,7 @@
 
       <div class="insights-content">
         <l:card title="${it.displayName}">
-          <div class="insights-treemap-details" aria-live="polite">
-            <span id="treemap-details-hint">${%details-hint}</span>
-            <a id="treemap-details-link" hidden="hidden">${%details-link} <strong id="treemap-details-name"/></a>
-          </div>
+          <c:treemap-details-link id="treemap-details"/>
           <div id="insights-treemap" class="insights-chart"/>
         </l:card>
       </div>

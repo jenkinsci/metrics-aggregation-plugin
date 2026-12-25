@@ -58,7 +58,7 @@
   </properties>
 
   <dependencyManagement>
-    <!-- Minimum versions required by this plugin (column visibility, histogram, source store) and the coverage plugin -->
+    <!-- Minimum versions required by this plugin (column visibility, histogram, details link, source store) and the coverage plugin -->
     <dependencies>
       <dependency>
         <groupId>io.jenkins.plugins</groupId>
@@ -68,7 +68,7 @@
       <dependency>
         <groupId>io.jenkins.plugins</groupId>
         <artifactId>echarts-api</artifactId>
-        <version>6.1.0-1392.v4a_7d145e6d11</version>
+        <version>6.1.0-1400.va_e72464c2d40</version>
       </dependency>
       <!-- Required by the source store of prism-api, remove when the BOM provides this version -->
       <dependency>

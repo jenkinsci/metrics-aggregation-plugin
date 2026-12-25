@@ -16,9 +16,7 @@
     const SIZE_ID = 'treemap-size';
     const GREEN_ID = 'treemap-green';
     const RED_ID = 'treemap-red';
-    const DETAILS_HINT_ID = 'treemap-details-hint';
-    const DETAILS_LINK_ID = 'treemap-details-link';
-    const DETAILS_NAME_ID = 'treemap-details-name';
+    const DETAILS_ID = 'treemap-details';
     const OVERALL = 'OVERALL';
     const PREFERRED_METRICS = ['LINE', 'BRANCH', 'MUTATION', 'CYCLOMATIC_COMPLEXITY', 'WARNINGS'];
     const PREFERRED_SIZE = ['NCSS', 'LOC'];
@@ -29,7 +27,6 @@
     const SHADOW_MARGIN = 4;
     let resizeTimeout;
     let currentTree = null;
-    let selectedIndex = null; // the index of the file in the chart that is shown in the details link
 
     function byId(id) {
         return document.getElementById(id);
@@ -170,36 +167,11 @@
         return levels;
     }
 
-    function showDetailsLink(file, index) {
-        const link = byId(DETAILS_LINK_ID);
-        link.href = insightsFiles.getUrl(file.fileId);
-        link.title = file.path;
-        byId(DETAILS_NAME_ID).textContent = file.name;
-        link.hidden = false;
-        byId(DETAILS_HINT_ID).hidden = true;
-        selectedIndex = index;
-    }
-
-    function hideDetailsLink() {
-        byId(DETAILS_LINK_ID).hidden = true;
-        byId(DETAILS_HINT_ID).hidden = false;
-        selectedIndex = null;
-    }
-
-    function onNodeClicked(params) {
-        if (params.data && params.data.fileId) {
-            showDetailsLink(params.data, params.dataIndex);
-        }
-        // the events of the breadcrumb have no data, the last entry is the selected file itself
-        else if (!params.nodeData || params.nodeData.dataIndex !== selectedIndex) {
-            hideDetailsLink();
-        }
-    }
-
-    function createChart(element) {
-        const chart = echarts.init(element);
-        chart.on('click', onNodeClicked);
-        return chart;
+    // Folders have no details
+    function getDetails(node) {
+        return node.fileId
+            ? {name: node.name, url: insightsFiles.getUrl(node.fileId), tooltip: node.path}
+            : undefined;
     }
 
     function renderChart() {
@@ -218,8 +190,7 @@
         const root = toChartNode(currentTree, thresholds, insightsColors.getColors());
 
         fitChartToViewport(element);
-        const chart = echarts.getInstanceByDom(element) || createChart(element);
-        hideDetailsLink(); // the new options reset the zoom
+        const chart = echarts.getInstanceByDom(element) || echarts.init(element);
         chart.setOption({
             tooltip: {
                 formatter: function (info) {
@@ -248,6 +219,7 @@
                 data: root.children
             }]
         }, {notMerge: true});
+        echartsJenkinsApi.showTreeMapDetailsLink(chart, DETAILS_ID, getDetails);
         chart.resize();
     }
 
