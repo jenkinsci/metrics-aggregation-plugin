@@ -1,10 +1,13 @@
-/* global insightsTreeMapProxy, insightsColors, echarts, echartsJenkinsApi */
+/* global insightsTreeMapProxy, insightsColors, insightsFiles, echarts, echartsJenkinsApi */
 
 /*
  * Renders the tree map of the insights tab: the folders and files of the workspace, the size of each file is given by
  * the selected size metric, the color by the value of the selected metric. The colors are interpolated between red,
  * yellow, and green using two thresholds that can be changed by the user. The data is provided by
  * TreeMapModel#getTreeMap.
+ *
+ * A click in the tree map zooms into the selected node. If a file is selected, then a link to the details of this file
+ * is shown above the tree map.
  */
 (function () {
     const CHART_ID = 'insights-treemap';
@@ -13,6 +16,9 @@
     const SIZE_ID = 'treemap-size';
     const GREEN_ID = 'treemap-green';
     const RED_ID = 'treemap-red';
+    const DETAILS_HINT_ID = 'treemap-details-hint';
+    const DETAILS_LINK_ID = 'treemap-details-link';
+    const DETAILS_NAME_ID = 'treemap-details-name';
     const OVERALL = 'OVERALL';
     const PREFERRED_METRICS = ['LINE', 'BRANCH', 'MUTATION', 'CYCLOMATIC_COMPLEXITY', 'WARNINGS'];
     const PREFERRED_SIZE = ['NCSS', 'LOC'];
@@ -23,6 +29,7 @@
     const SHADOW_MARGIN = 4;
     let resizeTimeout;
     let currentTree = null;
+    let selectedIndex = null; // the index of the file in the chart that is shown in the details link
 
     function byId(id) {
         return document.getElementById(id);
@@ -145,6 +152,7 @@
             name: node.name,
             value: node.value,
             path: node.path,
+            fileId: node.fileId,
             metricText: node.metricText,
             sizeText: node.sizeText,
             itemStyle: isFolder ? {color: fill, borderColor: fill, borderWidth: 4} : {color: fill},
@@ -160,6 +168,38 @@
             levels.push({itemStyle: {gapWidth: 1}});
         }
         return levels;
+    }
+
+    function showDetailsLink(file, index) {
+        const link = byId(DETAILS_LINK_ID);
+        link.href = insightsFiles.getUrl(file.fileId);
+        link.title = file.path;
+        byId(DETAILS_NAME_ID).textContent = file.name;
+        link.hidden = false;
+        byId(DETAILS_HINT_ID).hidden = true;
+        selectedIndex = index;
+    }
+
+    function hideDetailsLink() {
+        byId(DETAILS_LINK_ID).hidden = true;
+        byId(DETAILS_HINT_ID).hidden = false;
+        selectedIndex = null;
+    }
+
+    function onNodeClicked(params) {
+        if (params.data && params.data.fileId) {
+            showDetailsLink(params.data, params.dataIndex);
+        }
+        // the events of the breadcrumb have no data, the last entry is the selected file itself
+        else if (!params.nodeData || params.nodeData.dataIndex !== selectedIndex) {
+            hideDetailsLink();
+        }
+    }
+
+    function createChart(element) {
+        const chart = echarts.init(element);
+        chart.on('click', onNodeClicked);
+        return chart;
     }
 
     function renderChart() {
@@ -178,7 +218,8 @@
         const root = toChartNode(currentTree, thresholds, insightsColors.getColors());
 
         fitChartToViewport(element);
-        const chart = echarts.getInstanceByDom(element) || echarts.init(element);
+        const chart = echarts.getInstanceByDom(element) || createChart(element);
+        hideDetailsLink(); // the new options reset the zoom
         chart.setOption({
             tooltip: {
                 formatter: function (info) {
