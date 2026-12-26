@@ -130,6 +130,8 @@ By default, the dashboard shows the coverage of each coverage result, the lines 
 tests, and the warnings of all static analysis tools. Additional charts are available for the software metrics, for
 each static analysis tool, and for the new versus fixed warnings of each tool.
 
+A chart is available as soon as at least two builds have results. If there is no such chart, the trends tab is hidden.
+
 #### Customizing the dashboard
 
 ![Customizing the dashboard](images/trends-customize.png)
@@ -229,6 +231,7 @@ A plugin can provide trend charts for the trends tab by implementing the extensi
 - Return a [`TrendChartDefinition`](src/main/java/io/jenkins/plugins/metrics/model/TrendChartDefinition.java) for each
   chart of a build: a stable ID, a name, the default size, whether the chart is shown by default, and the URL of the
   details relative to the build.
+- Return a chart only if at least two builds have results, see `TrendChartProvider#hasMultipleResults`.
 - The model of a chart is a `LinesChartModel` of
   [echarts-build-trends](https://github.com/uhafner/echarts-build-trends), it is created only when the tile is
   shown.

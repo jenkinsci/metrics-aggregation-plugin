@@ -30,6 +30,15 @@ class JUnitTrendChartProviderTest {
     }
 
     @Test
+    void shouldHaveNoChartsForResultsOfSingleBuild() {
+        var action = createAction();
+        var run = createRun(action);
+        doReturn(null).when(action).getPreviousResult(any(), anyBoolean());
+
+        assertThat(new JUnitTrendChartProvider().createCharts(run)).isEmpty();
+    }
+
+    @Test
     void shouldCreateChartsOfTestResultsAndDuration() {
         var charts = new JUnitTrendChartProvider().createCharts(createRun(createAction()));
 
@@ -60,7 +69,6 @@ class JUnitTrendChartProviderTest {
         var run = createRun(action);
         when(run.getNumber()).thenReturn(7);
         when(run.getDisplayName()).thenReturn("#7");
-        action.run = run;
 
         var duration = new JUnitTrendChartProvider().createCharts(run).get(1);
 
@@ -75,7 +83,6 @@ class JUnitTrendChartProviderTest {
         var action = createAction();
         doReturn("no test object").when(action).getResult();
         var run = createRun(action);
-        action.run = run;
 
         var duration = new JUnitTrendChartProvider().createCharts(run).get(1);
 
@@ -88,9 +95,17 @@ class JUnitTrendChartProviderTest {
         return action;
     }
 
+    private void addPreviousResult(final AbstractTestResultAction<?> action) {
+        AbstractTestResultAction<?> previous = mock(AbstractTestResultAction.class);
+        previous.run = mock(Run.class);
+        doReturn(previous).when(action).getPreviousResult(any(), anyBoolean());
+    }
+
     private Run<?, ?> createRun(final AbstractTestResultAction<?> action) {
         Run<?, ?> run = mock(Run.class);
         when(run.getAction(AbstractTestResultAction.class)).thenReturn(action);
+        action.run = run;
+        addPreviousResult(action);
         return run;
     }
 }
