@@ -206,7 +206,10 @@ class MetricsRecorderITest extends IntegrationTestWithJenkinsPerSuite {
                 }
                 """));
 
-        buildSuccessfully(job);
+        var first = buildSuccessfully(job);
+        assertThat(first.getAction(MetricsBuildAction.class)).isNotNull();
+        assertThat(new SoftwareMetricsTrendChartProvider().createCharts(first)).isEmpty();
+
         var build = buildSuccessfully(job);
 
         var action = build.getAction(MetricsBuildAction.class);

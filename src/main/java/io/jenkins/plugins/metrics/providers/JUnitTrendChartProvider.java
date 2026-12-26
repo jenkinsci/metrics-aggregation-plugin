@@ -41,6 +41,7 @@ public class JUnitTrendChartProvider extends TrendChartProvider {
     @Override
     public List<TrendChartDefinition> createCharts(final Run<?, ?> run) {
         return Optional.ofNullable(run.getAction(AbstractTestResultAction.class))
+                .filter(action -> hasMultipleResults(new TestResultActionIterable(action)))
                 .map(this::createCharts)
                 .orElse(List.of());
     }

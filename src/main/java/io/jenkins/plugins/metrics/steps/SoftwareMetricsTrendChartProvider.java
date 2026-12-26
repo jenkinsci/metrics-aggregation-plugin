@@ -43,6 +43,10 @@ public class SoftwareMetricsTrendChartProvider extends TrendChartProvider {
         }
 
         var history = createHistory(action);
+        if (!hasMultipleResults(history)) {
+            return List.of();
+        }
+
         return action.getProjectValues().stream()
                 .map(Value::getMetric)
                 .filter(SoftwareMetricsProvider.METRICS::contains)
