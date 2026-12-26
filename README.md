@@ -58,6 +58,9 @@ merged (e.g., `src/main/java`). You can select in the app bar:
 - **Green from** and **Red from**: the thresholds of the colors. By default, 90% and 70% are used for percentages,
   otherwise the best and worst value of all files.
 
+Click a folder or file to zoom in, and use the breadcrumb below the treemap to zoom out again. If you click a file, then
+a link to the details of this file is shown above the treemap.
+
 #### Scatter Plot
 
 ![Scatter plot](images/scatter.png)
@@ -90,7 +93,7 @@ search for files. If the coverage plugin reports the packages of the files (e.g.
 #### Details of a file
 
 Click the name of a file in the table (or a file in the scatter plot or the worst files of the overview) to open the
-details of this file:
+details of this file. In the treemap, click a file and then the link above the treemap:
 
 - **Metrics**: the values of all metrics of the file.
 - **Methods**: the methods of the file with their metrics. Click the line of a method to show it in the source code. If

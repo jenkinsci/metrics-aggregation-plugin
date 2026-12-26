@@ -195,6 +195,7 @@ public class TreeMapModel implements ModelObject {
                         .orElse(NO_VALUE),
                 sumSizes(children),
                 StringUtils.EMPTY,
+                StringUtils.EMPTY,
                 children);
         return new ObjectMapper().writeValueAsString(root);
     }
@@ -251,6 +252,7 @@ public class TreeMapModel implements ModelObject {
                             value.asText(locale),
                             getSize(file, sizeMetric),
                             getSizeText(file, sizeMetric),
+                            FileModel.createId(file.getRelativePath()),
                             List.of()));
         }
 
@@ -279,6 +281,7 @@ public class TreeMapModel implements ModelObject {
                 value.map(ScatterModel::asDisplayValue).orElse(0.0),
                 value.map(v -> v.asText(locale)).orElse(NO_VALUE),
                 sumSizes(children),
+                StringUtils.EMPTY,
                 StringUtils.EMPTY,
                 children));
     }
@@ -335,6 +338,7 @@ public class TreeMapModel implements ModelObject {
      * @param metricText the formatted value of the selected metric
      * @param value the size of the node, the size of a folder is the sum of the sizes of its children
      * @param sizeText the formatted value of the size metric
+     * @param fileId the ID of the file, see {@link FileModel#createId(String)}, empty for folders
      * @param children the children of the node
      */
     public record TreeMapNode(
@@ -344,5 +348,6 @@ public class TreeMapModel implements ModelObject {
             String metricText,
             double value,
             String sizeText,
+            String fileId,
             List<TreeMapNode> children) {}
 }

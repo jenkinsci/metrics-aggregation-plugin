@@ -30,6 +30,7 @@ class TreeMapModelTest {
     private static final String CHILDREN = "children";
     private static final String VALUE = "value";
     private static final String METRIC_VALUE = "metricValue";
+    private static final String FILE_ID = "fileId";
 
     @Test
     void shouldProvideMetricsAndGroups() {
@@ -57,6 +58,7 @@ class TreeMapModelTest {
         assertThat(root.get(METRIC_VALUE).asDouble()).isEqualTo(8.0);
         // the LOC of A.java are the sum of the LOC of its methods (24), pom.xml has the minimum size of 1
         assertThat(root.get(VALUE).asDouble()).isEqualTo(25.0);
+        assertThat(root.get(FILE_ID).asString()).isEmpty();
 
         var children = root.get(CHILDREN);
         assertThat(children).hasSize(2);
@@ -66,12 +68,14 @@ class TreeMapModelTest {
         assertThat(src.get("path").asString()).isEqualTo("src/main");
         assertThat(src.get(METRIC_VALUE).asDouble()).isEqualTo(3.0);
         assertThat(src.get(VALUE).asDouble()).isEqualTo(24.0);
+        assertThat(src.get(FILE_ID).asString()).as("folders have no details").isEmpty();
 
         var file = src.get(CHILDREN).get(0);
         assertThat(file.get(NAME).asString()).isEqualTo("A.java");
         assertThat(file.get("path").asString()).isEqualTo("src/main/A.java");
         assertThat(file.get("metricText").asString()).isEqualTo("3");
         assertThat(file.get("sizeText").asString()).isEqualTo("24");
+        assertThat(file.get(FILE_ID).asString()).isEqualTo(FileModel.createId("src/main/A.java"));
         assertThat(file.get(CHILDREN)).isEmpty();
 
         var pom = children.get(1);

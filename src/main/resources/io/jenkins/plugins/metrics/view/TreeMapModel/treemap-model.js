@@ -1,10 +1,13 @@
-/* global insightsTreeMapProxy, insightsColors, echarts, echartsJenkinsApi */
+/* global insightsTreeMapProxy, insightsColors, insightsFiles, echarts, echartsJenkinsApi */
 
 /*
  * Renders the tree map of the insights tab: the folders and files of the workspace, the size of each file is given by
  * the selected size metric, the color by the value of the selected metric. The colors are interpolated between red,
  * yellow, and green using two thresholds that can be changed by the user. The data is provided by
  * TreeMapModel#getTreeMap.
+ *
+ * A click in the tree map zooms into the selected node. If a file is selected, then a link to the details of this file
+ * is shown above the tree map.
  */
 (function () {
     const CHART_ID = 'insights-treemap';
@@ -13,6 +16,7 @@
     const SIZE_ID = 'treemap-size';
     const GREEN_ID = 'treemap-green';
     const RED_ID = 'treemap-red';
+    const DETAILS_ID = 'treemap-details';
     const OVERALL = 'OVERALL';
     const PREFERRED_METRICS = ['LINE', 'BRANCH', 'MUTATION', 'CYCLOMATIC_COMPLEXITY', 'WARNINGS'];
     const PREFERRED_SIZE = ['NCSS', 'LOC'];
@@ -145,6 +149,7 @@
             name: node.name,
             value: node.value,
             path: node.path,
+            fileId: node.fileId,
             metricText: node.metricText,
             sizeText: node.sizeText,
             itemStyle: isFolder ? {color: fill, borderColor: fill, borderWidth: 4} : {color: fill},
@@ -160,6 +165,13 @@
             levels.push({itemStyle: {gapWidth: 1}});
         }
         return levels;
+    }
+
+    // Folders have no details
+    function getDetails(node) {
+        return node.fileId
+            ? {name: node.name, url: insightsFiles.getUrl(node.fileId), tooltip: node.path}
+            : undefined;
     }
 
     function renderChart() {
@@ -207,6 +219,7 @@
                 data: root.children
             }]
         }, {notMerge: true});
+        echartsJenkinsApi.showTreeMapDetailsLink(chart, DETAILS_ID, getDetails);
         chart.resize();
     }
 

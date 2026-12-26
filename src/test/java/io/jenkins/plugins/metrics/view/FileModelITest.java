@@ -97,6 +97,19 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
     }
 
     @Test
+    void shouldProvideDetailsLinkInTreeMap() throws IOException, SAXException {
+        var build = recordMetrics(createPipeline());
+
+        try (var client = getJenkins().createWebClient()) {
+            client.getOptions().setJavaScriptEnabled(false);
+            var treeMap = client.getPage(build, "insights/treemap");
+
+            assertThat(treeMap.getElementById("treemap-details").getTextContent())
+                    .contains("Click a file", "Details of");
+        }
+    }
+
+    @Test
     void shouldReportUnknownFile() throws Exception {
         var build = recordMetrics(createPipeline());
 
