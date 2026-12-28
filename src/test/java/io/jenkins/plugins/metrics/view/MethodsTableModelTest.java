@@ -12,6 +12,8 @@ import io.jenkins.plugins.datatables.TableColumn;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Tests the class {@link MethodsTableModel}.
@@ -23,7 +25,6 @@ class MethodsTableModelTest {
     void shouldShowMethodsOfSoftwareMetrics() {
         var file = createFile();
         addMethodsOfSoftwareMetrics(file);
-        addMethodOfCoverage(file);
 
         var model = createModel(file);
 
@@ -44,6 +45,50 @@ class MethodsTableModelTest {
     }
 
     @Test
+    void shouldShowCoverageAndCrapOfMethodsOfSoftwareMetrics() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var model = createModel(file);
+
+        assertThat(model.getColumns())
+                .extracting(TableColumn::getHeaderLabel)
+                .containsExactly(
+                        Messages.Column_Method(),
+                        Messages.Column_Line(),
+                        Metric.LINE.getLabel(),
+                        Metric.NCSS.getLabel(),
+                        Metric.CYCLOMATIC_COMPLEXITY.getLabel(),
+                        Messages.Column_Crap());
+        assertThat(model.getRows()).hasSize(2);
+        assertThat(getCell(model, 0, "LINE").getDisplay()).isEqualTo("50.00%");
+        assertThat(getCell(model, 0, "CYCLOMATIC_COMPLEXITY").getDisplay()).isEqualTo("2");
+        assertThat(getCell(model, 0, MethodsTableModel.CRAP).getDisplay()).isEqualTo("2.5"); // 2^2 * 0.5^3 + 2
+        assertThat(getCell(model, 0, MethodsTableModel.CRAP).getSort()).isEqualTo(2.5);
+        assertThat(getCell(model, 1, "LINE").getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+        assertThat(getCell(model, 1, MethodsTableModel.CRAP).getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+        assertThat(getCell(model, 1, MethodsTableModel.CRAP).getSort()).isEqualTo(-1.0);
+    }
+
+    @ParameterizedTest(name = "complexity {0} -> CRAP {1}")
+    @CsvSource({"5, 30.0", "6, '<span class=\"jenkins-!-error-color\">42.0</span>'"})
+    void shouldHighlightRiskyMethods(final int complexity, final String expectedCrap) {
+        var file = createFile();
+        var method = new MethodNode("run", "", 10);
+        method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, complexity));
+        var coverage = new MethodNode("run", "()V", 11);
+        coverage.addValue(
+                new CoverageBuilder(Metric.LINE).withCovered(0).withMissed(3).build());
+        var classNode = file.findOrCreateClassNode("A");
+        classNode.addChild(method);
+        classNode.addChild(coverage);
+
+        assertThat(getCell(createModel(file), 0, MethodsTableModel.CRAP).getDisplay())
+                .isEqualTo(expectedCrap);
+    }
+
+    @Test
     void shouldShowMethodsOfCoverageIfThereAreNoSoftwareMetrics() {
         var file = createFile();
         addMethodOfCoverage(file);
@@ -56,6 +101,7 @@ class MethodsTableModelTest {
                         Messages.Column_Method(),
                         Messages.Column_Line(),
                         Metric.LINE.getLabel(),
+                        Metric.INSTRUCTION.getLabel(),
                         Metric.LOC.getLabel(), // derived from the line coverage
                         Metric.CYCLOMATIC_COMPLEXITY.getLabel());
         assertThat(model.getRows()).hasSize(1);
@@ -95,11 +141,10 @@ class MethodsTableModelTest {
         return new FileNode("A.java", "src/A.java");
     }
 
-    // The parser of the software metrics appends the line to the name of the method
     private void addMethodsOfSoftwareMetrics(final FileNode file) {
-        var first = new MethodNode("A#10", "", 10);
-        first.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 1));
-        var second = new MethodNode("A#20", "", 20);
+        var first = new MethodNode("A", "", 10);
+        first.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 2));
+        var second = new MethodNode("A", "", 20);
         second.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 7));
         second.addValue(new Value(Metric.NCSS, 30));
         var classNode = file.findOrCreateClassNode("A");
@@ -113,6 +158,10 @@ class MethodsTableModelTest {
                 new CoverageBuilder(Metric.LINE).withCovered(1).withMissed(1).build());
         method.addValue(
                 new CoverageBuilder(Metric.BRANCH).withCovered(0).withMissed(0).build());
+        method.addValue(new CoverageBuilder(Metric.INSTRUCTION)
+                .withCovered(3)
+                .withMissed(3)
+                .build());
         method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 1));
         file.findOrCreateClassNode("A").addChild(method);
     }
