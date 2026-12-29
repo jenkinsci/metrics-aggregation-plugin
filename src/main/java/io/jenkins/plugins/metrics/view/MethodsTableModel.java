@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -32,9 +31,8 @@ import java.util.stream.Collectors;
  *
  * <p>
  * If software metrics have been recorded for the methods, then the table shows these methods together with the coverage
- * of the corresponding methods of the coverage reports, see {@link MethodMatcher}. The CRAP score (change risk
- * anti-patterns) combines the cyclomatic complexity of the software metrics with the line coverage. If there are no
- * software metrics, then the methods of the coverage reports are shown.
+ * of the corresponding methods of the coverage reports, see {@link MethodMatcher}. If there are no software metrics, then
+ * the methods of the coverage reports are shown.
  * </p>
  *
  * @author Ullrich Hafner
@@ -44,9 +42,6 @@ class MethodsTableModel extends TableModel {
     static final String METHOD = "method";
     static final String CLASS = "class";
     static final String LINE = "line";
-    static final String CRAP = "crap";
-    /** Methods with a higher CRAP score are highlighted, this is the threshold proposed by the authors of the metric. */
-    static final double CRAP_THRESHOLD = 30;
 
     /** Coverage metrics that are not shown for the methods of the software metrics, they are similar to other metrics. */
     private static final Set<Metric> SKIPPED_COVERAGE = EnumSet.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
@@ -88,7 +83,7 @@ class MethodsTableModel extends TableModel {
         var softwareMethods = methods.get(false);
         if (softwareMethods.isEmpty()) {
             return coverageMethods.stream()
-                    .map(method -> new MethodRow(method, getValues(method), OptionalDouble.empty()))
+                    .map(method -> new MethodRow(method, getValues(method)))
                     .toList();
         }
 
@@ -105,18 +100,7 @@ class MethodsTableModel extends TableModel {
                 matcher.getCoverage(method, metric).ifPresent(coverage -> values.put(metric, coverage));
             }
         }
-        return new MethodRow(method, values, computeCrap(values));
-    }
-
-    // CRAP = complexity^2 * (1 - coverage)^3 + complexity
-    private OptionalDouble computeCrap(final Map<Metric, Value> values) {
-        if (values.containsKey(Metric.CYCLOMATIC_COMPLEXITY)
-                && values.get(Metric.LINE) instanceof Coverage lineCoverage) {
-            var complexity = values.get(Metric.CYCLOMATIC_COMPLEXITY).asDouble();
-            var missed = (double) lineCoverage.getMissed() / lineCoverage.getTotal();
-            return OptionalDouble.of(complexity * complexity * Math.pow(missed, 3) + complexity);
-        }
-        return OptionalDouble.empty();
+        return new MethodRow(method, values);
     }
 
     private boolean hasCoverage(final MethodNode method) {
@@ -142,10 +126,6 @@ class MethodsTableModel extends TableModel {
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    private boolean hasCrap(final List<MethodRow> methods) {
-        return methods.stream().anyMatch(method -> method.crap().isPresent());
-    }
-
     private boolean hasSeveralClasses(final List<MethodRow> methods) {
         return methods.stream()
                         .map(row -> row.method().getParentName())
@@ -165,9 +145,6 @@ class MethodsTableModel extends TableModel {
         }
         for (Metric metric : getMetrics(methods)) {
             columns.add(createNumberColumn(metric.getLabel(), metric.name()));
-        }
-        if (hasCrap(methods)) {
-            columns.add(createNumberColumn(Messages.Column_Crap(), CRAP));
         }
         return columns;
     }
@@ -210,7 +187,6 @@ class MethodsTableModel extends TableModel {
                     metric.name(),
                     createCell(Optional.ofNullable(methodRow.values().get(metric))));
         }
-        row.put(CRAP, createCrapCell(methodRow.crap()));
         return row;
     }
 
@@ -234,25 +210,12 @@ class MethodsTableModel extends TableModel {
                 .orElse(new DetailedCell<>(MetricsTableModel.NO_VALUE, NO_VALUE_SORT));
     }
 
-    private DetailedCell<Double> createCrapCell(final OptionalDouble crap) {
-        if (crap.isEmpty()) {
-            return new DetailedCell<>(MetricsTableModel.NO_VALUE, NO_VALUE_SORT);
-        }
-        var score = crap.getAsDouble();
-        var text = String.format(locale, "%.1f", score);
-        if (score > CRAP_THRESHOLD) {
-            text = "<span class=\"jenkins-!-error-color\">%s</span>".formatted(text);
-        }
-        return new DetailedCell<>(text, score);
-    }
-
     /**
      * A method with the values of its metrics.
      *
      * @param method the method
      * @param values the values of the metrics, including the coverage of the corresponding methods of the coverage
      *         reports
-     * @param crap the CRAP score, empty if the method has no cyclomatic complexity or no line coverage
      */
-    record MethodRow(MethodNode method, Map<Metric, Value> values, OptionalDouble crap) {}
+    record MethodRow(MethodNode method, Map<Metric, Value> values) {}
 }
