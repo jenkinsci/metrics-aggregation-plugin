@@ -54,6 +54,8 @@ public class MethodsTableModel extends TableModel {
     private static final Set<Metric> SKIPPED_COVERAGE = Set.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
 
     /** If there is not enough space, then the columns with the largest numbers are hidden first. */
+    private static final int CRAP_PRIORITY = 5;
+
     private static final int DEFAULT_METRIC_PRIORITY = 10;
 
     private static final int CLASS_PRIORITY = 50;
@@ -195,6 +197,9 @@ public class MethodsTableModel extends TableModel {
     }
 
     private int getPriority(final Metric metric) {
+        if (metric == Metric.CRAP) {
+            return CRAP_PRIORITY;
+        }
         return MetricGroups.DEFAULT_METHOD_METRICS.contains(metric) ? DEFAULT_METRIC_PRIORITY : METRIC_PRIORITY;
     }
 

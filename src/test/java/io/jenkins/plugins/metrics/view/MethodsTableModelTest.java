@@ -85,7 +85,7 @@ class MethodsTableModelTest {
                         coverage -> assertThat(coverage).contains("\"responsivePriority\" : 10"),
                         ncss -> assertThat(ncss).contains("\"responsivePriority\" : 100"),
                         complexity -> assertThat(complexity).contains("\"responsivePriority\" : 10"),
-                        crap -> assertThat(crap).contains("\"responsivePriority\" : 10"));
+                        crap -> assertThat(crap).contains("\"responsivePriority\" : 5"));
     }
 
     @Test
