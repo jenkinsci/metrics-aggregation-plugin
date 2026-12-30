@@ -50,7 +50,7 @@
     <module.name>${project.groupId}.metrics.aggregation</module.name>
 
     <!-- Library Dependencies Versions -->
-    <coverage-model-api.version>0.88.0-19.v8438b_41b_a_6b_8</coverage-model-api.version>
+    <coverage-model-api.version>0.93.0-34.vf16eb_3510681</coverage-model-api.version>
 
     <!-- Test Library Dependencies Versions -->
     <testcontainers.version>2.0.5</testcontainers.version>

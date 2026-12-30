@@ -23,7 +23,6 @@ class MethodsTableModelTest {
     void shouldShowMethodsOfSoftwareMetrics() {
         var file = createFile();
         addMethodsOfSoftwareMetrics(file);
-        addMethodOfCoverage(file);
 
         var model = createModel(file);
 
@@ -44,6 +43,73 @@ class MethodsTableModelTest {
     }
 
     @Test
+    void shouldShowCoverageOfMethodsOfSoftwareMetrics() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var model = createModel(file);
+
+        assertThat(model.getColumns())
+                .extracting(TableColumn::getHeaderLabel)
+                .containsExactly(
+                        Messages.Column_Method(),
+                        Messages.Column_Line(),
+                        Metric.LINE.getLabel(),
+                        Metric.NCSS.getLabel(),
+                        Metric.CYCLOMATIC_COMPLEXITY.getLabel(),
+                        Metric.CRAP.getLabel());
+        assertThat(model.getRows()).hasSize(2);
+        assertThat(getCell(model, 0, "LINE").getDisplay()).isEqualTo("50.00%");
+        assertThat(getCell(model, 0, "CYCLOMATIC_COMPLEXITY").getDisplay()).isEqualTo("2");
+        assertThat(getCell(model, 0, "CRAP").getDisplay()).isEqualTo("1.12"); // uses the complexity of the coverage
+        assertThat(getCell(model, 1, "LINE").getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+        assertThat(getCell(model, 1, "CRAP").getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+    }
+
+    @Test
+    void shouldHideLessImportantColumnsFirst() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var model = createModel(file);
+
+        assertThat(model.getTableConfiguration().getConfiguration()).contains("responsive");
+        assertThat(model.getColumns())
+                .extracting(TableColumn::getDefinition)
+                .satisfiesExactly(
+                        method -> assertThat(method).contains("\"responsivePriority\" : 1"),
+                        line -> assertThat(line).contains("\"responsivePriority\" : 2"),
+                        coverage -> assertThat(coverage).contains("\"responsivePriority\" : 10"),
+                        ncss -> assertThat(ncss).contains("\"responsivePriority\" : 100"),
+                        complexity -> assertThat(complexity).contains("\"responsivePriority\" : 10"),
+                        crap -> assertThat(crap).contains("\"responsivePriority\" : 10"));
+    }
+
+    @Test
+    void shouldHighlightRiskyMethods() {
+        var file = createFile();
+        addUncoveredMethod(file, "accepted", 10, 5);
+        addUncoveredMethod(file, "risky", 20, 6);
+
+        var model = createModel(file);
+
+        assertThat(getCell(model, 0, "CRAP").getDisplay()).isEqualTo("30.00");
+        assertThat(getCell(model, 1, "CRAP").getDisplay())
+                .isEqualTo("<span class=\"jenkins-!-error-color\">42.00</span>");
+        assertThat(getCell(model, 1, "CRAP").getSort()).isEqualTo(42.0);
+    }
+
+    private void addUncoveredMethod(final FileNode file, final String name, final int line, final int complexity) {
+        var method = new MethodNode(name, "()V", line);
+        method.addValue(
+                new CoverageBuilder(Metric.LINE).withCovered(0).withMissed(3).build());
+        method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, complexity));
+        file.findOrCreateClassNode("A").addChild(method);
+    }
+
+    @Test
     void shouldShowMethodsOfCoverageIfThereAreNoSoftwareMetrics() {
         var file = createFile();
         addMethodOfCoverage(file);
@@ -56,8 +122,10 @@ class MethodsTableModelTest {
                         Messages.Column_Method(),
                         Messages.Column_Line(),
                         Metric.LINE.getLabel(),
+                        Metric.INSTRUCTION.getLabel(),
                         Metric.LOC.getLabel(), // derived from the line coverage
-                        Metric.CYCLOMATIC_COMPLEXITY.getLabel());
+                        Metric.CYCLOMATIC_COMPLEXITY.getLabel(),
+                        Metric.CRAP.getLabel());
         assertThat(model.getRows()).hasSize(1);
         assertThat(getRow(model, 0)).containsEntry(MethodsTableModel.METHOD, "&lt;init&gt;");
         assertThat(getCell(model, 0, "LINE").getDisplay()).isEqualTo("50.00%");
@@ -95,11 +163,10 @@ class MethodsTableModelTest {
         return new FileNode("A.java", "src/A.java");
     }
 
-    // The parser of the software metrics appends the line to the name of the method
     private void addMethodsOfSoftwareMetrics(final FileNode file) {
-        var first = new MethodNode("A#10", "", 10);
-        first.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 1));
-        var second = new MethodNode("A#20", "", 20);
+        var first = new MethodNode("A", "", 10);
+        first.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 2));
+        var second = new MethodNode("A", "", 20);
         second.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 7));
         second.addValue(new Value(Metric.NCSS, 30));
         var classNode = file.findOrCreateClassNode("A");
@@ -113,6 +180,10 @@ class MethodsTableModelTest {
                 new CoverageBuilder(Metric.LINE).withCovered(1).withMissed(1).build());
         method.addValue(
                 new CoverageBuilder(Metric.BRANCH).withCovered(0).withMissed(0).build());
+        method.addValue(new CoverageBuilder(Metric.INSTRUCTION)
+                .withCovered(3)
+                .withMissed(3)
+                .build());
         method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 1));
         file.findOrCreateClassNode("A").addChild(method);
     }

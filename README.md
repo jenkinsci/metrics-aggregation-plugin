@@ -97,8 +97,12 @@ details of this file. In the treemap, click a file and then the link above the t
 
 - **Metrics**: the values of all metrics of the file.
 - **Methods**: the methods of the file with their metrics. Click the line of a method to show it in the source code. If
-  software metrics have been recorded for the methods, then only these methods are shown. Otherwise, the methods of
-  the coverage reports are shown.
+  software metrics have been recorded for the methods, then these methods are shown together with their coverage. The
+  coverage of lambdas and anonymous classes is part of the method that contains them. Otherwise, the methods of the
+  coverage reports are shown.
+  The column **CRAP** (Change Risk Anti-Patterns) shows the risk of changing a method: a complex method without tests has
+  a high value. The coverage plugin provides this value for all methods of coverage reports that contain the complexity.
+  Values greater than 30 are highlighted.
 - **Source code**: the source code of the file. It is available only if one of the steps `recordMetrics`,
   `recordCoverage`, or `recordIssues` stored the file in the build (see the option `sourceCodeRetention` of these
   steps). By default, the source code is stored for the last build only.
