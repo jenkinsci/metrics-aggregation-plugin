@@ -3,6 +3,7 @@ package io.jenkins.plugins.metrics.view;
 import edu.hm.hafner.coverage.Coverage;
 import edu.hm.hafner.coverage.MethodNode;
 import edu.hm.hafner.coverage.Metric;
+import edu.hm.hafner.coverage.Value;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -181,6 +182,20 @@ class MethodMatcher {
                 .map(Coverage.class::cast)
                 .reduce(Coverage::add)
                 .filter(Coverage::isSet);
+    }
+
+    /**
+     * Returns the CRAP score of the specified method. The score is computed by the coverage model from the complexity and
+     * the line coverage of the coverage report. If the method contains lambdas or anonymous classes, then the highest
+     * score is used.
+     *
+     * @param method a method of the software metrics
+     * @return the score, or an empty result if there is no score for this method
+     */
+    Optional<Value> getCrap(final MethodNode method) {
+        return getCoverageMethods(method).stream()
+                .flatMap(coverageMethod -> coverageMethod.getValue(Metric.CRAP).stream())
+                .reduce(Value::max);
     }
 
     private List<MethodNode> getCoverageMethods(final MethodNode method) {

@@ -141,6 +141,26 @@ class MethodMatcherTest {
     }
 
     @Test
+    void shouldUseHighestCrapOfLambdas() {
+        var file = createFile();
+        var method = addMethod(file, CLASS_NAME, "parse", 10);
+        var other = addMethod(file, CLASS_NAME, "read", 20);
+        var coverage = addCoverage(file, CLASS_NAME, "parse", "()V", 11, 4, 0);
+        coverage.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 2));
+        var lambda = addCoverage(file, CLASS_NAME, "lambda$parse$0", "()V", 13, 0, 2);
+        lambda.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, 3));
+
+        var matcher = new MethodMatcher(
+                List.of(method, other),
+                List.of(coverage, lambda, addCoverage(file, CLASS_NAME, "read", "()V", 21, 1, 0)));
+
+        assertThat(matcher.getCrap(method)).contains(new Value(Metric.CRAP, 12));
+        assertThat(matcher.getCrap(other))
+                .as("No complexity in the coverage report")
+                .isEmpty();
+    }
+
+    @Test
     void shouldMatchUniqueNamesWithoutLine() {
         var file = createFile();
         var unique = addMethod(file, CLASS_NAME, "parse", 10);

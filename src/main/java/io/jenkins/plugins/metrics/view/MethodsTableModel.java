@@ -47,6 +47,8 @@ class MethodsTableModel extends TableModel {
     private static final Set<Metric> SKIPPED_COVERAGE = EnumSet.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
 
     private static final double NO_VALUE_SORT = -1.0;
+    /** Methods with a higher CRAP score are considered as risky by the authors of this metric. */
+    private static final double CRAP_THRESHOLD = 30;
 
     private final FileNode file;
     private final Locale locale;
@@ -100,6 +102,7 @@ class MethodsTableModel extends TableModel {
                 matcher.getCoverage(method, metric).ifPresent(coverage -> values.put(metric, coverage));
             }
         }
+        matcher.getCrap(method).ifPresent(crap -> values.put(Metric.CRAP, crap));
         return new MethodRow(method, values);
     }
 
@@ -204,9 +207,17 @@ class MethodsTableModel extends TableModel {
         return new DetailedCell<>(MetricsTableModel.NO_VALUE, 0);
     }
 
+    private String formatValue(final Value value) {
+        var text = value.asText(locale);
+        if (value.getMetric() == Metric.CRAP && value.asDouble() > CRAP_THRESHOLD) {
+            return "<span class=\"jenkins-!-error-color\">%s</span>".formatted(text);
+        }
+        return text;
+    }
+
     private DetailedCell<Double> createCell(final Optional<Value> cellValue) {
         return cellValue
-                .map(value -> new DetailedCell<>(value.asText(locale), value.asDouble()))
+                .map(value -> new DetailedCell<>(formatValue(value), value.asDouble()))
                 .orElse(new DetailedCell<>(MetricsTableModel.NO_VALUE, NO_VALUE_SORT));
     }
 

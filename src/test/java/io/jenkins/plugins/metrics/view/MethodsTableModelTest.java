@@ -57,11 +57,36 @@ class MethodsTableModelTest {
                         Messages.Column_Line(),
                         Metric.LINE.getLabel(),
                         Metric.NCSS.getLabel(),
-                        Metric.CYCLOMATIC_COMPLEXITY.getLabel());
+                        Metric.CYCLOMATIC_COMPLEXITY.getLabel(),
+                        Metric.CRAP.getLabel());
         assertThat(model.getRows()).hasSize(2);
         assertThat(getCell(model, 0, "LINE").getDisplay()).isEqualTo("50.00%");
         assertThat(getCell(model, 0, "CYCLOMATIC_COMPLEXITY").getDisplay()).isEqualTo("2");
+        assertThat(getCell(model, 0, "CRAP").getDisplay()).isEqualTo("1.12"); // uses the complexity of the coverage
         assertThat(getCell(model, 1, "LINE").getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+        assertThat(getCell(model, 1, "CRAP").getDisplay()).isEqualTo(MetricsTableModel.NO_VALUE);
+    }
+
+    @Test
+    void shouldHighlightRiskyMethods() {
+        var file = createFile();
+        addUncoveredMethod(file, "accepted", 10, 5);
+        addUncoveredMethod(file, "risky", 20, 6);
+
+        var model = createModel(file);
+
+        assertThat(getCell(model, 0, "CRAP").getDisplay()).isEqualTo("30.00");
+        assertThat(getCell(model, 1, "CRAP").getDisplay())
+                .isEqualTo("<span class=\"jenkins-!-error-color\">42.00</span>");
+        assertThat(getCell(model, 1, "CRAP").getSort()).isEqualTo(42.0);
+    }
+
+    private void addUncoveredMethod(final FileNode file, final String name, final int line, final int complexity) {
+        var method = new MethodNode(name, "()V", line);
+        method.addValue(
+                new CoverageBuilder(Metric.LINE).withCovered(0).withMissed(3).build());
+        method.addValue(new Value(Metric.CYCLOMATIC_COMPLEXITY, complexity));
+        file.findOrCreateClassNode("A").addChild(method);
     }
 
     @Test
@@ -79,7 +104,8 @@ class MethodsTableModelTest {
                         Metric.LINE.getLabel(),
                         Metric.INSTRUCTION.getLabel(),
                         Metric.LOC.getLabel(), // derived from the line coverage
-                        Metric.CYCLOMATIC_COMPLEXITY.getLabel());
+                        Metric.CYCLOMATIC_COMPLEXITY.getLabel(),
+                        Metric.CRAP.getLabel());
         assertThat(model.getRows()).hasSize(1);
         assertThat(getRow(model, 0)).containsEntry(MethodsTableModel.METHOD, "&lt;init&gt;");
         assertThat(getCell(model, 0, "LINE").getDisplay()).isEqualTo("50.00%");
