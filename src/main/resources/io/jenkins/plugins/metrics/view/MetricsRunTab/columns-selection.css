@@ -1,0 +1,32 @@
+.metrics-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: 65vh;
+    overflow-y: auto;
+}
+
+.metrics-columns__presets {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.metrics-columns__group {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.metrics-columns__legend {
+    font-weight: var(--font-bold-weight, 600);
+    margin-bottom: 0.25rem;
+    padding: 0;
+}
+
+.metrics-columns__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.25rem 1rem;
+    padding-left: 1.75rem;
+}
