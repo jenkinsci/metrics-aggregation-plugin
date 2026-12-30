@@ -68,6 +68,26 @@ class MethodsTableModelTest {
     }
 
     @Test
+    void shouldHideLessImportantColumnsFirst() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var model = createModel(file);
+
+        assertThat(model.getTableConfiguration().getConfiguration()).contains("responsive");
+        assertThat(model.getColumns())
+                .extracting(TableColumn::getDefinition)
+                .satisfiesExactly(
+                        method -> assertThat(method).contains("\"responsivePriority\" : 1"),
+                        line -> assertThat(line).contains("\"responsivePriority\" : 2"),
+                        coverage -> assertThat(coverage).contains("\"responsivePriority\" : 10"),
+                        ncss -> assertThat(ncss).contains("\"responsivePriority\" : 100"),
+                        complexity -> assertThat(complexity).contains("\"responsivePriority\" : 10"),
+                        crap -> assertThat(crap).contains("\"responsivePriority\" : 10"));
+    }
+
+    @Test
     void shouldHighlightRiskyMethods() {
         var file = createFile();
         addUncoveredMethod(file, "accepted", 10, 5);

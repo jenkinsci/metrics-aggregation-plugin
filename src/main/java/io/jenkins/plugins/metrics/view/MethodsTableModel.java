@@ -11,6 +11,7 @@ import io.jenkins.plugins.datatables.TableColumn;
 import io.jenkins.plugins.datatables.TableColumn.ColumnBuilder;
 import io.jenkins.plugins.datatables.TableColumn.ColumnCss;
 import io.jenkins.plugins.datatables.TableColumn.ColumnType;
+import io.jenkins.plugins.datatables.TableConfiguration;
 import io.jenkins.plugins.datatables.TableModel;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,6 +47,12 @@ class MethodsTableModel extends TableModel {
     /** Coverage metrics that are not shown for the methods of the software metrics, they are similar to other metrics. */
     private static final Set<Metric> SKIPPED_COVERAGE = EnumSet.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
 
+    /** If there is not enough space, then the columns with the largest numbers are hidden first. */
+    private static final int DEFAULT_METRIC_PRIORITY = 10;
+
+    private static final int CLASS_PRIORITY = 50;
+    private static final int METRIC_PRIORITY = 100;
+
     private static final double NO_VALUE_SORT = -1.0;
     /** Methods with a higher CRAP score are considered as risky by the authors of this metric. */
     private static final double CRAP_THRESHOLD = 30;
@@ -69,6 +76,11 @@ class MethodsTableModel extends TableModel {
     @Override
     public String getId() {
         return ID;
+    }
+
+    @Override
+    public TableConfiguration getTableConfiguration() {
+        return new TableConfiguration().responsive();
     }
 
     /**
@@ -141,28 +153,36 @@ class MethodsTableModel extends TableModel {
     public List<TableColumn> getColumns() {
         var methods = getMethods();
         List<TableColumn> columns = new ArrayList<>();
-        columns.add(createTextColumn(Messages.Column_Method(), METHOD));
-        columns.add(createNumberColumn(Messages.Column_Line(), LINE));
+        columns.add(createTextColumn(Messages.Column_Method(), METHOD, 1));
+        columns.add(createNumberColumn(Messages.Column_Line(), LINE, 2));
         if (hasSeveralClasses(methods)) {
-            columns.add(createTextColumn(Messages.Column_Class(), CLASS));
+            columns.add(createTextColumn(Messages.Column_Class(), CLASS, CLASS_PRIORITY));
         }
         for (Metric metric : getMetrics(methods)) {
-            columns.add(createNumberColumn(metric.getLabel(), metric.name()));
+            columns.add(createNumberColumn(metric.getLabel(), metric.name(), getPriority(metric)));
         }
         return columns;
     }
 
-    private TableColumn createTextColumn(final String label, final String key) {
+    private int getPriority(final Metric metric) {
+        return metric == Metric.CRAP || MetricGroups.DEFAULT_METRICS.contains(metric)
+                ? DEFAULT_METRIC_PRIORITY
+                : METRIC_PRIORITY;
+    }
+
+    private TableColumn createTextColumn(final String label, final String key, final int priority) {
         return new ColumnBuilder()
                 .withHeaderLabel(label)
                 .withDataPropertyKey(key)
+                .withResponsivePriority(priority)
                 .build();
     }
 
-    private TableColumn createNumberColumn(final String label, final String key) {
+    private TableColumn createNumberColumn(final String label, final String key, final int priority) {
         return new ColumnBuilder()
                 .withHeaderLabel(label)
                 .withDataPropertyKey(key)
+                .withResponsivePriority(priority)
                 .withDetailedCell()
                 .withType(ColumnType.NUMBER)
                 .withHeaderClass(ColumnCss.NUMBER)
