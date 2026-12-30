@@ -176,10 +176,9 @@ code and complexity), the JUnit plugin (passed, skipped, and failed tests, durat
 the coverage plugin (coverage and software metrics), the warnings plugin (warnings by severity, new versus fixed
 warnings), and the forensics plugins (files, lines of code and churn, added and deleted lines, authors and commits).
 
-The providers of the JUnit plugin are part of this plugin. The providers of all other plugins are part of these plugins
-themselves: they depend optionally on this plugin and contribute the extension points `MetricsProvider` and
-`TrendChartProvider`. So you need a recent version of these plugins: the Forensics API plugin (since version 4.2001), the
-coverage plugin, and the warnings plugin.
+The providers of these plugins are part of the plugins themselves: they depend optionally on this plugin and contribute
+the extension points `MetricsProvider` and `TrendChartProvider`. So you need a recent version of these plugins: the
+Forensics API plugin (since version 4.2001), the coverage plugin, the JUnit plugin, and the warnings plugin.
 
 The files of the different plugins are matched by their paths relative to the workspace. Please note:
 
