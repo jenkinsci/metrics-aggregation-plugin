@@ -1,6 +1,6 @@
 package io.jenkins.plugins.metrics.model;
 
-import static edu.hm.hafner.coverage.assertions.Assertions.*;
+import static io.jenkins.plugins.metrics.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import edu.hm.hafner.coverage.Coverage.CoverageBuilder;
