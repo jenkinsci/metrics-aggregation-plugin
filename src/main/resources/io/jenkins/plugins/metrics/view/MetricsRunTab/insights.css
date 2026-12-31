@@ -261,3 +261,8 @@
     background: var(--card-background, var(--background));
     user-select: none;
 }
+
+/* The page behind a modal dialog must not scroll, e.g., if the end of the dialog has been reached */
+html:has(dialog[open]) {
+    overflow: hidden;
+}
