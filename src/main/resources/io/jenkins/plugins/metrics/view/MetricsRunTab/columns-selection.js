@@ -2,7 +2,8 @@
 /**
  * Dialog to select the visible columns of a table, see columns-dialog.jelly. The dialog shows the columns in groups:
  * each group can be toggled as a whole, the presets show the default columns or all columns. The visibility of the
- * columns is stored by DataTables (see TableConfiguration#stateSave).
+ * columns is stored by DataTables (see TableConfiguration#stateSave). The button that opens the dialog is shown next to
+ * the search field of the table.
  */
 jQuery3(document).ready(function ($) {
     const template = document.getElementById('metrics-columns-template');
@@ -110,6 +111,16 @@ jQuery3(document).ready(function ($) {
         if (loaded && loaded.columns) {
             const names = new Set(state.columns.map(column => column.name));
             state.columns.push(...loaded.columns.filter(column => column.name && !names.has(column.name)));
+        }
+    });
+
+    table.on('init.dt', function () {
+        const controls = document.getElementById('metrics-columns-controls');
+        const search = table.DataTable().table().container().querySelector('.dt-search');
+        if (controls && search) {
+            search.before(controls);
+            search.parentElement.classList.add('metrics-columns-toolbar');
+            controls.hidden = false;
         }
     });
 

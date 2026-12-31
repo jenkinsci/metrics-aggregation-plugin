@@ -5,10 +5,13 @@
   <st:adjunct includes="io.jenkins.plugins.jquery3"/>
   <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.columns-selection"/>
 
-  <button type="button" id="metrics-columns-button" class="jenkins-button">
-    <l:icon src="symbol-options-outline plugin-ionicons-api"/>
-    ${%Columns}
-  </button>
+  <!-- The button is moved next to the search field of the table, see columns-selection.js -->
+  <div id="metrics-columns-controls" hidden="hidden">
+    <button type="button" id="metrics-columns-button" class="jenkins-button">
+      <l:icon src="symbol-options-outline plugin-ionicons-api"/>
+      ${%Columns}
+    </button>
+  </div>
 
   <template id="metrics-columns-template" data-table="${model.id}" data-title="${%Visible columns}">
     <div class="metrics-columns">

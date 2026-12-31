@@ -17,6 +17,7 @@
       <div class="insights-content">
         <l:card title="${%Files}">
           <div data-coverage-columns="${model.coverageColumns}" data-outlier-thresholds="${model.outlierThresholds}">
+            <st:include page="columns-dialog.jelly"/>
             <dt:table model="${model}"/>
           </div>
         </l:card>

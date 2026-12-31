@@ -262,7 +262,8 @@
     user-select: none;
 }
 
-/* The page behind a modal dialog must not scroll, e.g., if the end of the dialog has been reached */
+/* The page behind a modal dialog must not scroll. The space of the scrollbar is kept, so the page does not move. */
 html:has(dialog[open]) {
     overflow: hidden;
+    scrollbar-gutter: stable;
 }
