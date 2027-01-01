@@ -1,12 +1,19 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:l="/lib/layout">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
 
-  <button type="button" id="metrics-columns-button" class="jenkins-button">
-    <l:icon src="symbol-options-outline plugin-ionicons-api"/>
-    ${%Columns}
-  </button>
+  <!-- Selects the visible columns of the table in the variable model, needs to be included before the table. -->
+  <st:adjunct includes="io.jenkins.plugins.jquery3"/>
+  <st:adjunct includes="io.jenkins.plugins.metrics.view.MetricsRunTab.columns-selection"/>
 
-  <template id="metrics-columns-template" data-title="${%Visible columns}">
+  <!-- The button is moved next to the search field of the table, see columns-selection.js -->
+  <div id="metrics-columns-controls" hidden="hidden">
+    <button type="button" id="metrics-columns-button" class="jenkins-button">
+      <l:icon src="symbol-options-outline plugin-ionicons-api"/>
+      ${%Columns}
+    </button>
+  </div>
+
+  <template id="metrics-columns-template" data-table="${model.id}" data-title="${%Visible columns}">
     <div class="metrics-columns">
       <div class="metrics-columns__presets">
         <button type="button" class="jenkins-button jenkins-button--tertiary" data-preset="default">${%Default}</button>

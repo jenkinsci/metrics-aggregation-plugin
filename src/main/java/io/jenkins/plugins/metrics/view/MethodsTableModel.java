@@ -16,12 +16,10 @@ import io.jenkins.plugins.datatables.TableModel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NavigableSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -36,18 +34,28 @@ import java.util.stream.Collectors;
  * the methods of the coverage reports are shown.
  * </p>
  *
+ * <p>
+ * The user can select the visible columns in the same dialog as in the table of files. The selection is stored in the
+ * browser and shared by all files and builds.
+ * </p>
+ *
  * @author Ullrich Hafner
  */
-class MethodsTableModel extends TableModel {
+public class MethodsTableModel extends TableModel {
     static final String ID = "insights-methods";
     static final String METHOD = "method";
     static final String CLASS = "class";
     static final String LINE = "line";
 
+    /** The key to store the state of the table in the browser. */
+    static final String STATE_KEY = "metrics-aggregation-methods";
+
     /** Coverage metrics that are not shown for the methods of the software metrics, they are similar to other metrics. */
-    private static final Set<Metric> SKIPPED_COVERAGE = EnumSet.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
+    private static final Set<Metric> SKIPPED_COVERAGE = Set.of(Metric.INSTRUCTION, Metric.TEST_STRENGTH);
 
     /** If there is not enough space, then the columns with the largest numbers are hidden first. */
+    private static final int CRAP_PRIORITY = 5;
+
     private static final int DEFAULT_METRIC_PRIORITY = 10;
 
     private static final int CLASS_PRIORITY = 50;
@@ -80,7 +88,7 @@ class MethodsTableModel extends TableModel {
 
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new TableConfiguration().responsive();
+        return new TableConfiguration().responsive().stateSave(STATE_KEY);
     }
 
     /**
@@ -135,7 +143,7 @@ class MethodsTableModel extends TableModel {
         return values;
     }
 
-    private NavigableSet<Metric> getMetrics(final List<MethodRow> methods) {
+    private Set<Metric> getMetrics(final List<MethodRow> methods) {
         return methods.stream()
                 .flatMap(method -> method.values().keySet().stream())
                 .collect(Collectors.toCollection(TreeSet::new));
@@ -149,40 +157,69 @@ class MethodsTableModel extends TableModel {
                 > 1;
     }
 
+    /**
+     * Returns the groups of columns that can be shown or hidden by the user. The method name is always visible, so it
+     * is not part of these groups.
+     *
+     * @return the groups of columns, empty groups are skipped
+     */
+    public List<ColumnGroup> getColumnGroups() {
+        var methods = getMethods();
+        List<ColumnOption> methodColumns = new ArrayList<>();
+        methodColumns.add(new ColumnOption(LINE, Messages.Column_Line(), true));
+        if (hasSeveralClasses(methods)) {
+            methodColumns.add(new ColumnOption(CLASS, Messages.Column_Class(), true));
+        }
+        List<ColumnGroup> groups = new ArrayList<>();
+        groups.add(new ColumnGroup("method", Messages.Group_Method(), methodColumns));
+        groups.addAll(
+                new MetricGroups(getMetrics(methods), List.of(), MetricGroups.DEFAULT_METHOD_METRICS).getGroups());
+        return groups;
+    }
+
     @Override
     public List<TableColumn> getColumns() {
         var methods = getMethods();
         List<TableColumn> columns = new ArrayList<>();
         columns.add(createTextColumn(Messages.Column_Method(), METHOD, 1));
-        columns.add(createNumberColumn(Messages.Column_Line(), LINE, 2));
+        columns.add(createNumberColumn(Messages.Column_Line(), LINE, 2, true));
         if (hasSeveralClasses(methods)) {
             columns.add(createTextColumn(Messages.Column_Class(), CLASS, CLASS_PRIORITY));
         }
         for (Metric metric : getMetrics(methods)) {
-            columns.add(createNumberColumn(metric.getLabel(), metric.name(), getPriority(metric)));
+            columns.add(createNumberColumn(
+                    metric.getLabel(),
+                    metric.name(),
+                    getPriority(metric),
+                    MetricGroups.DEFAULT_METHOD_METRICS.contains(metric)));
         }
         return columns;
     }
 
     private int getPriority(final Metric metric) {
-        return metric == Metric.CRAP || MetricGroups.DEFAULT_METRICS.contains(metric)
-                ? DEFAULT_METRIC_PRIORITY
-                : METRIC_PRIORITY;
+        if (metric == Metric.CRAP) {
+            return CRAP_PRIORITY;
+        }
+        return MetricGroups.DEFAULT_METHOD_METRICS.contains(metric) ? DEFAULT_METRIC_PRIORITY : METRIC_PRIORITY;
     }
 
     private TableColumn createTextColumn(final String label, final String key, final int priority) {
         return new ColumnBuilder()
                 .withHeaderLabel(label)
                 .withDataPropertyKey(key)
+                .withName(key)
                 .withResponsivePriority(priority)
                 .build();
     }
 
-    private TableColumn createNumberColumn(final String label, final String key, final int priority) {
+    private TableColumn createNumberColumn(
+            final String label, final String key, final int priority, final boolean isVisible) {
         return new ColumnBuilder()
                 .withHeaderLabel(label)
                 .withDataPropertyKey(key)
+                .withName(key)
                 .withResponsivePriority(priority)
+                .withVisible(isVisible)
                 .withDetailedCell()
                 .withType(ColumnType.NUMBER)
                 .withHeaderClass(ColumnCss.NUMBER)
@@ -199,7 +236,7 @@ class MethodsTableModel extends TableModel {
                 .toList();
     }
 
-    private Map<String, Object> createRow(final MethodRow methodRow, final NavigableSet<Metric> metrics) {
+    private Map<String, Object> createRow(final MethodRow methodRow, final Set<Metric> metrics) {
         var method = methodRow.method();
         Map<String, Object> row = new LinkedHashMap<>();
         row.put(METHOD, Util.escape(method.getMethodName()));

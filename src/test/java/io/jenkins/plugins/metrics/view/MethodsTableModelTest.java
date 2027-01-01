@@ -9,6 +9,7 @@ import edu.hm.hafner.coverage.Metric;
 import edu.hm.hafner.coverage.Value;
 import io.jenkins.plugins.datatables.DetailedCell;
 import io.jenkins.plugins.datatables.TableColumn;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,63 @@ class MethodsTableModelTest {
                         coverage -> assertThat(coverage).contains("\"responsivePriority\" : 10"),
                         ncss -> assertThat(ncss).contains("\"responsivePriority\" : 100"),
                         complexity -> assertThat(complexity).contains("\"responsivePriority\" : 10"),
-                        crap -> assertThat(crap).contains("\"responsivePriority\" : 10"));
+                        crap -> assertThat(crap).contains("\"responsivePriority\" : 5"));
+    }
+
+    @Test
+    void shouldShowDefaultColumnsOnly() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var model = createModel(file);
+
+        assertThat(model.getTableConfiguration().getConfiguration()).contains(MethodsTableModel.STATE_KEY);
+        assertThat(model.getColumns())
+                .filteredOn(column -> column.getDefinition().contains("\"visible\" : false"))
+                .extracting(TableColumn::getHeaderLabel)
+                .containsExactly(Metric.NCSS.getLabel());
+    }
+
+    @Test
+    void shouldGroupSelectableColumns() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        addMethodOfCoverage(file);
+
+        var groups = createModel(file).getColumnGroups();
+
+        assertThat(groups)
+                .extracting(ColumnGroup::getDisplayName)
+                .containsExactly(Messages.Group_Method(), Messages.Group_Coverage(), Messages.Group_SoftwareMetrics());
+        assertThat(groups)
+                .flatExtracting(ColumnGroup::getColumns)
+                .extracting(ColumnOption::getName, ColumnOption::isVisibleByDefault)
+                .containsExactly(
+                        tuple(MethodsTableModel.LINE, true),
+                        tuple("LINE", true),
+                        tuple("NCSS", false),
+                        tuple("CYCLOMATIC_COMPLEXITY", true),
+                        tuple("CRAP", true));
+    }
+
+    @Test
+    void shouldSelectClassOnlyIfThereAreSeveralClasses() {
+        var file = createFile();
+        addMethodsOfSoftwareMetrics(file);
+        assertThat(getMethodColumns(file)).containsExactly(MethodsTableModel.LINE);
+
+        var method = new MethodNode("run", "");
+        method.addValue(new Value(Metric.NCSS, 1));
+        file.createClassNode("edu.hm.Inner").addChild(method);
+
+        assertThat(getMethodColumns(file)).containsExactly(MethodsTableModel.LINE, MethodsTableModel.CLASS);
+    }
+
+    private List<String> getMethodColumns(final FileNode file) {
+        return createModel(file).getColumnGroups().get(0).getColumns().stream()
+                .map(ColumnOption::getName)
+                .toList();
     }
 
     @Test

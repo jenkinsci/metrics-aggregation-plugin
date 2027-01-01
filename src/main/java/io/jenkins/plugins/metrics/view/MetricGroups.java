@@ -38,11 +38,16 @@ class MetricGroups {
             Metric.COMMITS,
             Metric.CODE_CHURN);
 
+    /** The metrics of methods that are visible by default. */
+    static final Set<Metric> DEFAULT_METHOD_METRICS = EnumSet.of(
+            Metric.LINE, Metric.BRANCH, Metric.MUTATION, Metric.LOC, Metric.CYCLOMATIC_COMPLEXITY, Metric.CRAP);
+
     static final Set<MetricValueType> SOFTWARE_METRICS =
             EnumSet.of(MetricValueType.METRIC, MetricValueType.METHOD_METRIC, MetricValueType.CLASS_METRIC);
 
     private final SortedSet<Metric> metrics;
     private final List<MetricsProvider> providers;
+    private final Set<Metric> defaultMetrics;
 
     /**
      * Creates a new {@link MetricGroups} instance.
@@ -51,8 +56,20 @@ class MetricGroups {
      * @param providers the providers of the metrics
      */
     MetricGroups(final Set<Metric> metrics, final List<MetricsProvider> providers) {
+        this(metrics, providers, DEFAULT_METRICS);
+    }
+
+    /**
+     * Creates a new {@link MetricGroups} instance.
+     *
+     * @param metrics the metrics to group
+     * @param providers the providers of the metrics
+     * @param defaultMetrics the metrics that are visible by default
+     */
+    MetricGroups(final Set<Metric> metrics, final List<MetricsProvider> providers, final Set<Metric> defaultMetrics) {
         this.metrics = new TreeSet<>(metrics);
         this.providers = List.copyOf(providers);
+        this.defaultMetrics = Set.copyOf(defaultMetrics);
     }
 
     /**
@@ -92,7 +109,7 @@ class MetricGroups {
         var options = metrics.stream()
                 .filter(filter)
                 .map(metric ->
-                        new ColumnOption(metric.name(), metric.getDisplayName(), DEFAULT_METRICS.contains(metric)))
+                        new ColumnOption(metric.name(), metric.getDisplayName(), defaultMetrics.contains(metric)))
                 .toList();
         if (!options.isEmpty()) {
             groups.add(new ColumnGroup(groupId, displayName, options));

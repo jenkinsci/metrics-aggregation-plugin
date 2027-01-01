@@ -1,0 +1,58 @@
+.metrics-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: 65vh;
+    overflow-y: auto;
+}
+
+.metrics-columns__presets {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.metrics-columns__group {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.metrics-columns__legend {
+    font-weight: var(--font-bold-weight, 600);
+    margin-bottom: 0.25rem;
+    padding: 0;
+}
+
+.metrics-columns__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.25rem 1rem;
+    padding-left: 1.75rem;
+}
+
+/*
+ * The button to select the columns and the search field are shown next to each other, see columns-selection.js. These
+ * rules overwrite the Bootstrap classes of DataTables.
+ */
+.dt-container .metrics-columns-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end !important;
+    gap: 0.5rem 1rem;
+}
+
+/* Use a single row for all controls of the table if there is enough space */
+@media (min-width: 768px) {
+    .dt-container .row:has(> .metrics-columns-toolbar) > * {
+        width: auto;
+    }
+}
+
+/* On small screens, all controls of the table are centered */
+@media (max-width: 767.98px) {
+    .dt-container .metrics-columns-toolbar {
+        justify-content: center !important;
+    }
+}

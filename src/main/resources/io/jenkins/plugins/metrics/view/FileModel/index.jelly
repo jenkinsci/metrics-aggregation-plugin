@@ -33,8 +33,11 @@
         </l:card>
 
         <j:if test="${it.hasMethods()}">
+          <j:set var="model" value="${it.getTableModel('insights-methods')}"/>
           <l:card title="${%Methods}">
-            <dt:table model="${it.getTableModel('insights-methods')}"/>
+            <st:include it="${it.tab}" page="columns-dialog.jelly"/>
+            <st:adjunct includes="io.jenkins.plugins.metrics.view.FileModel.methods-table"/>
+            <dt:table model="${model}"/>
           </l:card>
         </j:if>
 

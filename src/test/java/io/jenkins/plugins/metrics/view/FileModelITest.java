@@ -45,6 +45,7 @@ class FileModelITest extends IntegrationTestWithJenkinsPerSuite {
 
         assertThat(page.asXml())
                 .contains(ENSURE, "insights-methods", "prism-source")
+                .contains("metrics-columns-button", "data-table=\"insights-methods\"")
                 .contains("public class Ensure { /* &lt;b&gt;source&lt;/b&gt; */ }")
                 .contains("insights/files");
     }
