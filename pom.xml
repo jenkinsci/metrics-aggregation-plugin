@@ -90,7 +90,7 @@
   </dependencyManagement>
 
   <dependencies>
-    <!-- Plugin Dependencies: the optional dependencies are the sources of the metrics without own providers -->
+    <!-- Plugin Dependencies -->
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
       <artifactId>coverage-model-api</artifactId>
@@ -119,15 +119,6 @@
     <dependency>
       <groupId>io.jenkins.plugins</groupId>
       <artifactId>prism-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins</groupId>
-      <artifactId>junit</artifactId>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
-      <groupId>org.jenkins-ci.plugins</groupId>
-      <artifactId>variant</artifactId>
     </dependency>
     <dependency>
       <groupId>org.jenkins-ci.plugins.workflow</groupId>
@@ -217,7 +208,6 @@
           </classes>
           <packages combine.children="append">
             <package>io.jenkins.plugins.metrics.model</package>
-            <package>io.jenkins.plugins.metrics.providers</package>
             <package>io.jenkins.plugins.metrics.view</package>
           </packages>
           <entryPointClassPackage>io.jenkins.plugins.metrics</entryPointClassPackage>
