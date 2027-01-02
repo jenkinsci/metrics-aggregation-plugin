@@ -74,7 +74,7 @@ class JUnitTrendChartProviderTest {
 
         assertThat(duration.createModel(new ChartModelConfiguration()))
                 .contains("\"Seconds\"")
-                .contains("[42]")
+                .contains("[42.0]")
                 .contains("\"#7\"");
     }
 
